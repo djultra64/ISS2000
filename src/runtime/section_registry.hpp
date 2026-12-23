@@ -18,7 +18,7 @@ public:
     struct Entry {
         std::uint32_t offset; Function function; std::uint32_t size;
         // Half-open section-relative ranges read by the static translator.
-        std::vector<std::pair<std::uint32_t,std::uint32_t>> dependencies{};
+        std::vector<std::pair<std::uint32_t,std::uint32_t>> dependencies;
     };
     struct Section {
         std::string name;
