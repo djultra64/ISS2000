@@ -101,7 +101,7 @@ endif()
 configure_file("${CMAKE_CURRENT_LIST_DIR}/iss2000_version.h.in"
   "${CMAKE_CURRENT_BINARY_DIR}/generated/iss2000_version.h" @ONLY)
 add_executable(iss2000
-  src/game_main.cpp src/platform.cpp src/renderer.cpp src/runtime/native_game.cpp src/runtime/rom_image.cpp src/runtime/ntsc_match_clock.cpp src/runtime/debug_console.cpp src/runtime/graphics_settings.cpp src/runtime/input_preferences.cpp src/runtime/test_controller.cpp src/runtime/controller_pak.cpp src/runtime/pak_services.cpp src/runtime/prompt_textures.cpp src/runtime/prompt_text.cpp src/runtime/prompt_encoded.cpp src/runtime/prompt_title_model.cpp src/runtime/widescreen_culling.cpp src/runtime/transform_tracker.cpp src/runtime/transform_runtime.cpp src/runtime/graphics_task_bank.cpp src/runtime/rt64_transform_bridge.cpp
+  src/game_main.cpp src/platform.cpp src/renderer.cpp src/runtime/native_game.cpp src/runtime/launcher_env.cpp src/runtime/prepare_command.cpp src/runtime/rom_image.cpp src/runtime/ntsc_match_clock.cpp src/runtime/debug_console.cpp src/runtime/graphics_settings.cpp src/runtime/input_preferences.cpp src/runtime/test_controller.cpp src/runtime/controller_pak.cpp src/runtime/pak_services.cpp src/runtime/prompt_textures.cpp src/runtime/prompt_text.cpp src/runtime/prompt_encoded.cpp src/runtime/prompt_title_model.cpp src/runtime/widescreen_culling.cpp src/runtime/transform_tracker.cpp src/runtime/transform_runtime.cpp src/runtime/graphics_task_bank.cpp src/runtime/rt64_transform_bridge.cpp
   tests/test_platform_prompts.cpp
   "${ISS2000_NATIVE_METADATA}/native_metadata.cpp" "${ISS2000_NATIVE_METADATA}/native_bindings.cpp" "${ISS2000_NATIVE_METADATA}/native_retained.cpp"
   "${ISS2000_AUDIO_GENERATED}" $<TARGET_OBJECTS:iss2000_original>)
@@ -126,6 +126,10 @@ if(UNIX AND NOT APPLE)
     target_include_directories(iss2000 SYSTEM PRIVATE "${ISS2000_XORGPROTO_INCLUDE_DIR}")
   endif()
   target_compile_definitions(iss2000 PRIVATE RT64_SDL_WINDOW_VULKAN PLUME_SDL_VULKAN_ENABLED)
+  # RPATH, not RUNPATH: only RPATH also covers the libraries that SDL opens itself.
+  # A linker response file keeps $ORIGIN away from generator and shell escaping.
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/rpath.args" "--disable-new-dtags\n-rpath \$ORIGIN/lib:\$ORIGIN/../lib\n")
+  target_link_options(iss2000 PRIVATE "-Wl,@${CMAKE_CURRENT_BINARY_DIR}/generated/rpath.args")
 endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(iss2000 PRIVATE -msse4.1 -fno-strict-aliasing)

@@ -17,6 +17,7 @@
 #include "runtime/game_controls_input.hpp"
 #include "runtime/main_exit_menu.hpp"
 #include "runtime/football_controller_editor.hpp"
+#include "runtime/launcher_env.hpp"
 #include <librecomp/game.hpp>
 #include "runtime/audio_fifo.hpp"
 #include <algorithm>
@@ -24,9 +25,12 @@
 #include <cmath>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <stdexcept>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 RspExitReason iss2000_audio_ucode(uint8_t*, uint32_t);
@@ -36,6 +40,9 @@ SDL_Window* game_window{};
 WindowModeSync window_mode;
 FullscreenShortcut fullscreen_shortcut;
 bool fullscreen_error_reported=false;
+// Big Picture starts in fullscreen for this session only. The override stays here,
+// so PC Settings can never save it as the player's choice.
+bool session_fullscreen=false;
 SDL_AudioDeviceID audio_device{};
 bool audio_output_started{};
 constexpr uint32_t audio_output_prefill_bytes=4096*2*sizeof(int16_t);
@@ -81,11 +88,29 @@ Family detect(SDL_GameController* controller) {
     case SDL_CONTROLLER_TYPE_PS3: case SDL_CONTROLLER_TYPE_PS4: case SDL_CONTROLLER_TYPE_PS5: return Family::PlayStation;
     case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO: case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
     case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT: case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return Family::Nintendo;
+    case SDL_CONTROLLER_TYPE_UNKNOWN: return launcher_environment().pad==LauncherPad::PlayStation?Family::PlayStation:Family::Xbox;
     default: return Family::Xbox;
     }
 }
 void stop_motors() {
     for(auto& p:ports) { p.rumble=false; if(p.controller && p.rumble_capable) SDL_GameControllerRumble(p.controller,0,0,0); }
+}
+// Every way out of the game ends here, on the main thread. The runtime joins its
+// guest threads without a time limit, so a stuck one must not keep the process alive.
+void request_quit() {
+    stop_motors();
+    static bool watched=false;
+    if(!watched){
+        watched=true;
+        try{
+            std::thread([]{
+                std::this_thread::sleep_for(std::chrono::seconds(5));
+                std::fprintf(stderr,"[Quit] forced exit after shutdown timeout\n");std::fflush(stdout);std::fflush(stderr);
+                std::_Exit(pending_exit_code());
+            }).detach();
+        }catch(const std::system_error& error){std::fprintf(stderr,"[Quit] No shutdown time limit: %s\n",error.what());}
+    }
+    ultramodern::quit();
 }
 void add_controllers() {
     // The opt-in app-only fixture occupies P1 for deterministic visible tests.
@@ -131,7 +156,7 @@ void observe_prompt_input(const SDL_Event& event) {
     }
 }
 void sync_window_mode() {
-    const bool requested=render_settings().fullscreen;
+    const bool requested=session_fullscreen||render_settings().fullscreen;
     const bool actual=(SDL_GetWindowFlags(game_window)&SDL_WINDOW_FULLSCREEN)!=0;
     const auto result=window_mode.update(requested,actual,SDL_GetTicks64(),[](bool fullscreen){
         return SDL_SetWindowFullscreen(game_window,fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0)==0;
@@ -142,7 +167,7 @@ void sync_window_mode() {
     }else if(result==WindowModeSync::Result::Satisfied)fullscreen_error_reported=false;
 }
 void toggle_fullscreen() {
-    auto settings=render_settings();settings.fullscreen=!settings.fullscreen;
+    auto settings=render_settings();settings.fullscreen=!(session_fullscreen||settings.fullscreen);session_fullscreen=false;
     set_render_settings(settings);
     // Preserve other unsaved fields, and keep Cancel from undoing the shortcut.
     // Saving remains an explicit PC Settings action.
@@ -198,7 +223,7 @@ void update(void*) {
         if(shortcut.toggle)++fullscreen_toggles;
         if(shortcut.consumed)continue;
         observe_prompt_input(event);
-        if(event.type==SDL_QUIT) { stop_motors(); ultramodern::quit(); }
+        if(event.type==SDL_QUIT) request_quit();
         if(event.type==SDL_WINDOWEVENT && event.window.event==SDL_WINDOWEVENT_FOCUS_LOST) stop_motors();
         if(event.type==SDL_KEYDOWN && !event.key.repeat) {
             const auto key=event.key.keysym.scancode;
@@ -209,7 +234,7 @@ void update(void*) {
                 if(main_exit_menu().view().available||main_exit_menu().view().open){exit_escape=true;}
                 else if(!football_free){
                     if(menu_visible){menu_frame.escape=true;menu_frame.keyboard_command=ControlsMenuCommand::Cancel;}
-                    else if(!controls_menu_release.load()){stop_motors();ultramodern::quit();}
+                    else if(!controls_menu_release.load())request_quit();
                 }
             }
             if(menu_visible){
@@ -307,7 +332,7 @@ void update(void*) {
     if(suppress){for(auto& p:ports){p.buttons=0;p.x=0;p.y=0;}stop_motors();}
     std::array<bool,4> connected{};
     for(size_t i=0;i<ports.size();++i)connected[i]=ports[i].connected;
-    if(exit_result.quit){stop_motors();ultramodern::quit();}
+    if(exit_result.quit)request_quit();
     lock.unlock();
     if(fullscreen_toggles&1u)toggle_fullscreen();
     for(unsigned i=0;i<connected.size();++i)set_pak_port_connected(i,connected[i]);
@@ -329,7 +354,7 @@ void update(void*) {
                 }
                 save_game_preferences(recomp::get_config_path(),draft.graphics,preferences);
                 apply_input_preferences(preferences);
-                set_render_settings(draft.graphics);return true;
+                set_render_settings(draft.graphics);session_fullscreen=false;return true;
             },
             [](unsigned selected){const auto preferences=port_preferences();return game_controls_menu().open(selected,preferences.at(selected));});
     }
@@ -456,7 +481,8 @@ void initialize() {
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS,"0");
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER|SDL_INIT_HAPTIC))fail("Initialize SDL");
     game_window=SDL_CreateWindow("ISS2000 | djultra64",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,720,SDL_WINDOW_VULKAN|SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
-    if(!game_window)fail("Create game window");
+    if(!game_window)fatal(exit_code::graphics,std::string("Could not create the Vulkan game window: ")+SDL_GetError()+". Update your graphics driver.");
+    session_fullscreen=launcher_environment().big_picture;
     window_mode=WindowModeSync{};fullscreen_shortcut=FullscreenShortcut{};fullscreen_error_reported=false;
     SDL_AudioSpec desired{}; desired.freq=48000;desired.format=AUDIO_S16SYS;desired.channels=2;desired.samples=1024;
     audio_device=SDL_OpenAudioDevice(nullptr,0,&desired,nullptr,0);
@@ -487,7 +513,7 @@ void shutdown(){
     {std::lock_guard lock(input_mutex);active_prompt_port=0;stop_motors();for(auto& p:ports){p.football_physical={};p.football_si={};if(p.controller){SDL_GameControllerClose(p.controller);p.controller=nullptr;}}}
     {std::lock_guard lock(audio_mutex);if(audio_stream)SDL_FreeAudioStream(audio_stream);audio_stream=nullptr;if(audio_device)SDL_CloseAudioDevice(audio_device);audio_device=0;audio_output_started=false;audio_fifo=AudioFifo{};audio_clock=AudioDmaClock{};source_frequency=48000;}
     test_controller::shutdown();
-    if(game_window)SDL_DestroyWindow(game_window);game_window=nullptr;window_mode=WindowModeSync{};fullscreen_shortcut=FullscreenShortcut{};fullscreen_error_reported=false;SDL_Quit();
+    if(game_window)SDL_DestroyWindow(game_window);game_window=nullptr;session_fullscreen=false;window_mode=WindowModeSync{};fullscreen_shortcut=FullscreenShortcut{};fullscreen_error_reported=false;SDL_Quit();
 }
 void set_rdram(uint8_t* rdram){guest_memory.store(rdram);}
 RspUcodeFunc* rsp_microcode(const OSTask* task){

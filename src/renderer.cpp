@@ -8,6 +8,7 @@
 #include <objidl.h>
 #endif
 #include "renderer_settings.hpp"
+#include "runtime/launcher_env.hpp"
 #include "runtime/transform_runtime.hpp"
 #include "runtime/rt64_transform_bridge.hpp"
 #include "runtime/menu_sprite_bridge.hpp"
@@ -260,7 +261,13 @@ public:
         case RT64::Application::SetupResult::GraphicsDeviceNotFound:setup_result=ultramodern::renderer::SetupResult::GraphicsDeviceNotFound;break;
         }
         chosen_api=ultramodern::renderer::GraphicsApi::Vulkan;
-        if(setup_result!=ultramodern::renderer::SetupResult::Success){app.reset();return;}
+        if(setup_result!=ultramodern::renderer::SetupResult::Success){
+            // The runtime reports this by throwing on a thread with no handler.
+            const char* reason="Vulkan is not available on this computer";
+            if(setup_result==ultramodern::renderer::SetupResult::DynamicLibrariesNotFound)reason="a graphics library is missing beside the program";
+            else if(setup_result==ultramodern::renderer::SetupResult::GraphicsDeviceNotFound)reason="no compatible Vulkan graphics device was found";
+            fatal(exit_code::graphics,std::string("Could not start the Vulkan renderer: ")+reason+". Update your graphics driver.");
+        }
         {
             const auto& resources=*app->sharedQueueResources;
             std::lock_guard lock(app->sharedQueueResources->configurationMutex);

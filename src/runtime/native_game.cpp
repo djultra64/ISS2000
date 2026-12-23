@@ -38,6 +38,7 @@
 #include "runtime/pal_hud_widescreen.hpp"
 #include "runtime/pal_background_widescreen.hpp"
 #include "renderer_settings.hpp"
+#include "runtime/launcher_env.hpp"
 #include "platform.hpp"
 #include <librecomp/game.hpp>
 #include <ultramodern/ultra64.h>
@@ -166,12 +167,12 @@ void initialize_native_game(){
 }
 void run_original_guest(uint32_t address,uint8_t* rdram,recomp_context* ctx){
     auto* original=registry.find(address);
-    if(!original){runtime_message("Verified original hook body is not active in the selected code map.");std::exit(1);}
+    if(!original){fatal(exit_code::unexpected,"Verified original hook body is not active in the selected code map.");}
     original(rdram,ctx);
 }
 void runtime_message(const char* message){
     std::fprintf(stderr,"[Runtime] %s\n",message);std::fflush(stderr);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"ISS2000: execution stopped",message,platform::window());
+    if(dialogs_allowed())SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"ISS2000: execution stopped",message,platform::window());
 }
 void on_game_init(uint8_t* rdram,recomp_context*){
     platform::set_rdram(rdram);
@@ -232,7 +233,7 @@ void clear_original_guest_memory(uint8_t* ram,recomp_context* ctx){
         try{
             const auto offset=uint32_t(ctx->r4)&3u;
             start=normalize_pi_pointer(ctx->r4&~uint64_t(3),uint32_t(length)+offset)+offset;
-        }catch(const std::exception& error){runtime_message(error.what());std::exit(1);}
+        }catch(const std::exception& error){fatal(exit_code::unexpected,error.what());}
     }
     run_original_guest(0x8005CD50,ram,ctx);
     if(length>0)registry.invalidate_ram_range(start,uint32_t(length));
@@ -471,7 +472,7 @@ void adapt_physical_title_model(uint8_t* rdram,recomp_context* ctx){
     const std::array<EngineTextLine,1> lines{{{prompt.x,prompt.y,prompt.text}}};
     if(!draw_pal_engine_text({rdram,0x800000},*ctx,lines,registry.find(0x80048660)))return;
     if(!suppress_pal_title_prompt({rdram,0x800000},*plan)){
-        runtime_message("The original title control prompt changed during its native font draw.");std::exit(1);
+        fatal(exit_code::unexpected,"The original title control prompt changed during its native font draw.");
     }
 }
 PalOptionsSkinFunctions native_options_skin_functions(){
@@ -705,19 +706,19 @@ void draw_physical_prompt(uint8_t* rdram,recomp_context* ctx){
                functions.draw_sprite!=&func_80041B50_resident ||
                functions.draw_text!=&func_80048660_resident ||
                !draw_pal_prompt_sprite({rdram,0x800000},*ctx,result,functions)){
-                runtime_message("The original game could not safely draw the physical control glyphs.");std::exit(1);
+                fatal(exit_code::unexpected,"The original game could not safely draw the physical control glyphs.");
             }
             return;
         }
         std::array<EngineTextLine,8> lines;
         if(result.line_count==0 || result.line_count>lines.size() ||
            registry.find(0x80048660)!=&func_80048660_resident){
-            runtime_message("The original font is unavailable for this remapped control prompt.");std::exit(1);
+            fatal(exit_code::unexpected,"The original font is unavailable for this remapped control prompt.");
         }
         for(unsigned i=0;i<result.line_count;++i)
             lines[i]={result.lines[i].x,result.lines[i].y,result.lines[i].text,result.lines[i].height,result.lines[i].palette};
         if(!draw_pal_engine_text({rdram,0x800000},*ctx,{lines.data(),result.line_count},registry.find(0x80048660))){
-            runtime_message("The original game could not safely draw the remapped control prompt.");std::exit(1);
+            fatal(exit_code::unexpected,"The original game could not safely draw the remapped control prompt.");
         }
         return;
     }
@@ -843,8 +844,8 @@ void call_service(uint32_t address,const char* name,recomp_func_t* service,uint8
     }
     // The pinned upstream's raw DP path is an unimplemented assertion. Keep it
     // fatal even in a Release build, rather than reporting pretend completion.
-    if(std::strcmp(name,"osYieldThread")==0){runtime_message("The original game requested osYieldThread, which is not implemented by the pinned runtime.");std::exit(1);}
-    if(std::strcmp(name,"osDpSetNextBuffer")==0){runtime_message("The original game requested raw RDP submission, which is not integrated yet.");std::exit(1);}
+    if(std::strcmp(name,"osYieldThread")==0){fatal(exit_code::unexpected,"The original game requested osYieldThread, which is not implemented by the pinned runtime.");}
+    if(std::strcmp(name,"osDpSetNextBuffer")==0){fatal(exit_code::unexpected,"The original game requested raw RDP submission, which is not integrated yet.");}
 #ifdef ISS2000_PAL_ENGLISH
     if(std::strcmp(name,"osAiSetFrequency")==0){
         const auto rate=audio_frequency(uint32_t(ctx->r4),active_revision().audio_clock);
@@ -871,7 +872,7 @@ void call_service(uint32_t address,const char* name,recomp_func_t* service,uint8
             submit_pal_shadow_metadata({rdram,0x800000},task.t.type,fingerprint);
             service(rdram,ctx);
             return;
-        }catch(const std::exception& error){runtime_message(error.what());std::exit(1);}
+        }catch(const std::exception& error){fatal(exit_code::unexpected,error.what());}
     }
     if(std::strcmp(name,"osEPiStartDma")==0){
         try {
@@ -903,7 +904,7 @@ void call_service(uint32_t address,const char* name,recomp_func_t* service,uint8
             ctx->r2=0;
             return;
         }catch(const std::exception& error){
-            runtime_message(error.what());std::exit(1);
+            fatal(exit_code::unexpected,error.what());
         }
     }
     if(std::strcmp(name,"osMotorInit")==0){
@@ -915,7 +916,7 @@ void call_service(uint32_t address,const char* name,recomp_func_t* service,uint8
             service(rdram,ctx); // Keep real OSPfs queue/channel/status initialization.
             ctx->r2=gpr(S32(motor_init_result(int32_t(ctx->r2),pak_accessory(int(port)))));
             return;
-        }catch(const std::exception& error){runtime_message(error.what());std::exit(1);}
+        }catch(const std::exception& error){fatal(exit_code::unexpected,error.what());}
     }
     if(std::strcmp(name,"osContInit")==0 || std::strcmp(name,"osContGetQuery")==0){
         try{
@@ -932,7 +933,7 @@ void call_service(uint32_t address,const char* name,recomp_func_t* service,uint8
             auto* slots=TO_PTR(OSContStatus,S32(status));
             for(int port=0;port<4;++port)if(slots[port].err_no==0)slots[port].status=pak_accessory(port)!=PakAccessory::None;
             return;
-        }catch(const std::exception& error){runtime_message(error.what());std::exit(1);}
+        }catch(const std::exception& error){fatal(exit_code::unexpected,error.what());}
     }
     service(rdram,ctx);
 }
@@ -1080,6 +1081,5 @@ extern "C" recomp_func_t* __wrap_get_function(int32_t address){
     {std::lock_guard lock(iss2000::trace_mutex);
     message<<"\nLast DMA: ROM 0x"<<iss2000::last_dma.rom<<" to RAM 0x"<<iss2000::last_dma.ram<<" size 0x"<<iss2000::last_dma.size;}
 
-    iss2000::runtime_message(message.str().c_str());
-    std::exit(1);
+    iss2000::fatal(iss2000::exit_code::unexpected,message.str());
 }
