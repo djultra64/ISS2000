@@ -69,7 +69,8 @@ caught two new formatting warnings; those are corrected.
   strings under AddressSanitizer and detects the historical dangling-owner bug.
 
 The full source suite and final package verification are recorded under the
-private `.local/r62-verification` directory and summarized in HANDOFF/acceptance.
+private `.local/r62-verification` directory and summarized in the
+[acceptance record](../releases/1.0-acceptance.md).
 These CPU results do not assert a fresh GPU screenshot, human controller input,
 complete match, mode coverage or sustained performance/audio on r62.
 

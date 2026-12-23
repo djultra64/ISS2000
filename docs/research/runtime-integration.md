@@ -39,7 +39,7 @@ No GitHub repository or release has been created for this checkpoint. Own source
 
 ## Static overlay evidence — 2026-10-15
 
-The canonical working folder is `/home/user/Documents/ChatGPT/ISS2000`.
+The canonical working folder is the repository root.
 The original diagnostic was rebuilt here after relocation: 22 Python checks
 passed without skips, both CTest checks passed, and generated-file digests match
 the earlier checkpoint. This remains a diagnostic, not game boot.

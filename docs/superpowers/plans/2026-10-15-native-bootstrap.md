@@ -1,5 +1,7 @@
 # ISS2000 Native Bootstrap Implementation Plan
 
+> **Historical plan.** Superseded; kept as a record. Its constraints and unchecked items are not current instructions.
+
 > **For agentic workers:** Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking.
 
 **Goal:** Establish reproducible ROM import, executable-code metadata, and an honest native diagnostic before integrating a complete playable runtime.
@@ -10,7 +12,7 @@
 
 **Spec:** `../specs/2026-10-15-iss2000-design.md`
 
-**Execution checkpoint:** importer, controlled tool build, deterministic entry/buffer generation and native diagnostics are implemented. Tasks 1–3 deliver a verified bootstrap checkpoint. Task 4 reached a reproducible resident-map translation failure at external target `0x801B050C`; full-runtime integration remains open. See `docs/milestones/M0.md` and `HANDOFF.md` for actual results and continuation. The later user instruction discontinues active cross-ROM comparison; analyze ISS2000 directly.
+**Execution checkpoint:** importer, controlled tool build, deterministic entry/buffer generation and native diagnostics are implemented. Tasks 1–3 deliver a verified bootstrap checkpoint. Task 4 reached a reproducible resident-map translation failure at external target `0x801B050C`; full-runtime integration remains open. See `docs/milestones/M0.md` and `docs/development-history.md` for actual results and continuation. The later user instruction discontinues active cross-ROM comparison; analyze ISS2000 directly.
 
 ## Global Constraints
 

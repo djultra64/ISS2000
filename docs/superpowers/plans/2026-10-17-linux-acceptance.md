@@ -1,5 +1,7 @@
 # Linux correction and acceptance plan
 
+> **Historical plan.** Superseded; kept as a record. Its constraints and unchecked items are not current instructions.
+
 > **For agentic workers:** Use systematic-debugging, test-driven-development and verification-before-completion. Preserve the existing dirty checkout; the user explicitly authorized autonomous continuation. Latest steering forbids agents and requires one game execution at a time.
 
 **Goal:** Deliver a new Linux portable candidate and close the 1.0 requirements only where actual evidence supports them.
@@ -27,7 +29,7 @@
 - [x] Run current-source full automated suite, documenting every skipped integration prerequisite.
 - [ ] Exercise clean/existing data, original Graphics Save/restart, resolutions/FPS/fullscreen, controls, pause/replay, Training variants, editing, leagues/cups and Career save/reload.
 - [x] Produce a new ROM-free portable Linux folder and verify its exact executable and copied-folder operation.
-- [ ] Finalize HANDOFF/acceptance after uncontended audio and Career receipts.
+- [ ] Finalize the acceptance record after uncontended audio and Career receipts.
 
 ## Review focus
 

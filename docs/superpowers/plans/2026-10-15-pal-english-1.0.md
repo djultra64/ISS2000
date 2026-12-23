@@ -1,5 +1,7 @@
 # PAL English 1.0 implementation continuation
 
+> **Historical plan.** Superseded; kept as a record. Its constraints and unchecked items are not current instructions.
+
 Original project work: djultra64. Implements the approved design and the user's
 explicit selection of PAL English. Continue reversible local work autonomously;
 parallel agents are authorized. Keep historical US inputs, generated code and

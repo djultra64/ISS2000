@@ -80,8 +80,8 @@ UI09/r65 verifies the first relocation; UI10/r66 verifies the requested text
 relocation, stronger footer and navigation, and preserves the failed return
 snapshot. UI09 and UI10 exited normally with status 0 and cleaned their owned
 processes and audio sink. r65 and r66 are intermediate checkpoints, not the final
-handoff. Final r67 runtime and verification results are recorded in the latest
-handoff and `.local/r67-verification`.
+handoff. Final r67 runtime and verification results are recorded in the
+[acceptance record](../releases/1.0-acceptance.md) and `.local/r67-verification`.
 
 All executions use one hidden compositor at a time, a verified unique null audio
 sink and copied private test data. The screenshot comparisons are actual game

@@ -15,7 +15,7 @@ The active base is Europe English/German revision0, running in English to retain
 ## Current results
 
 - Native PAL English execution reaches the original menus, controllable matches, pause/replay and Career. The exact r56 production package loads genuine Career data, advances September week2 to3, saves through the original UI and reloads week3 in a fresh process. Current Training/control coverage and remaining mode checks are recorded separately.
-- Historical audio timing correction (not current continuity acceptance): progress the two-slot AI FIFO continuously at its actual DAC frequency, rather than SDL device batch sizes. An actual default-PipeWire Linux run accepted947 DMAs without rejection;908999 active stereo output frames matched exactly. A302-frame intentional shutdown tail is excluded explicitly. See [audio evidence](docs/research/audio-ai-clock.md).
+- Historical audio timing correction (not current continuity acceptance): progress the two-slot AI FIFO continuously at its actual DAC frequency, rather than SDL device batch sizes. An actual default-PipeWire Linux run accepted947 DMAs without rejection;908999 active stereo output frames matched exactly. A302-frame intentional shutdown tail is excluded explicitly. See [audio evidence](research/audio-ai-clock.md).
 - Animation correction: omit both the duplicate High simulation update and its paired skeletal update. Actual High Training records126 stage/actor/ball/pose changes in about5.047s in both idle and running windows, matching the same-ROM Ares Low reference. Actual renderer callbacks establish stable IDs and interpolation for all19 articulated records across changing poses; physical120Hz scanout remains unverified.
 - PC Settings uses the original engine. Its Options-row label now copies original CI4 word pixels at unit scale, verified in actual GPU captures; the new green pages use original menu art. Fullscreen application moved to the main SDL thread. The exact r57 full game under private KWin confirms actual fullscreen enter/exit, native Save and cold-restart restoration; Gamescope does not acknowledge that flag. See docs/research/native-fullscreen.md.
 - Saving and vibration are independent. English save text uses game/data terminology; automatic storage probing bypasses insertion waits while keeping real errors and existing data. Actual source48 starts directly at Save Game and completes a genuine save in a private copy. All57 obsolete English text occurrences fall within43 guarded message profiles.
@@ -23,7 +23,7 @@ The active base is Europe English/German revision0, running in English to retain
 - Earlier actual GPU evidence covers720p through2160p targets, widescreen sky/backgrounds, sprite alignment and player-name panels. New correction acceptance is separate from the older source44 package audit.
 - Windows compilation and execution are frozen until the user gives further notice. Existing Linux/Windows packages and user saves are preserved.
 
-See the [1.0 acceptance record](docs/releases/1.0-acceptance.md) and [current handoff](HANDOFF.md) for the latest evidence. The [M0 milestone](docs/milestones/M0.md) and earlier US research describe historical checkpoints.
+See the [1.0 acceptance record](releases/1.0-acceptance.md) for this period's evidence and the [release records](releases/) for current releases. The [M0 milestone](milestones/M0.md) and earlier US research describe historical checkpoints.
 
 ## Portable builds
 
@@ -35,7 +35,7 @@ r70 moves Euro Cup/Penalties right by 5% and Scenario/Training/Option by 10%,
 with their lamps and selected labels. Ball, referee and assistant shadows share
 the players' translucent projected style. The final suite passed 512 tests with
 3 historical diagnostic skips; a private day/clear field and menu review closed
-normally. See the [r70 evidence](docs/research/pal-r70-menu-and-shadow-style.md).
+normally. See the [r70 evidence](research/pal-r70-menu-and-shadow-style.md).
 
 r69 moves only Pre-season Match and its lamp right together by the requested
 10% of their previous leading-edge position. The rest of the menu retains r68
@@ -44,14 +44,15 @@ placement. Focused original-CPU verification and actual private menu review pass
 r68 adds a small row-specific left inset to the nine Main Select items,
 following the ball more closely. The heading, row backgrounds and Exit Game
 retain their positions. Focused original-CPU verification and an actual hidden
-menu review passed; see the latest [handoff](HANDOFF.md).
+menu review passed; see the r68 appendix in the
+[menu correction evidence](research/pal-main-select-r67.md).
 
 r67 corrects Main Select's animated indicators and selected-label placement.
 The ball, heading and option text follow the physical left edge, while the
 rectangular row backgrounds retain their positions. Exit Game is larger and
 heavier. The layout and exit prompt survive returning from Option. The exact
 package's return, cancel and confirmed normal exit are verified in a private
-compositor. See the [menu correction evidence](docs/research/pal-main-select-r67.md)
+compositor. See the [menu correction evidence](research/pal-main-select-r67.md)
 for the general-suite and final focused-test scopes.
 
 
@@ -63,7 +64,7 @@ fixes a reproduced completion-ring wrap on second-half entry. The exact package
 completed one friendly match. The full suite passed 511 of 514 tests, with three
 historical NTSC diagnostics skipped (542.216 seconds). Goal-replay trail and
 goal-overlay entrance corrections remain pending. See the
-[current correction evidence](docs/research/pal-r63-ui-and-shadows.md).
+[current correction evidence](research/pal-r63-ui-and-shadows.md).
 
 The following r58–r62 results are historical and retain their original scope.
 
@@ -75,20 +76,28 @@ full friendly including golden-goal extra time and began a second; it retained
 Initial silence and shutdown tails are documented separately; original source
 saturation remains. These are r58 results, not sustained acceptance of r62.
 
+The r58 cause was guest framebuffer starvation, not an RT64 deadlock. Original
+video reconfiguration clears every pool busy flag, including the displayed slot.
+If the first allocated slot was still the cached/current VI framebuffer, all three
+slots became busy while the completion ring looked empty. The corrected allocator
+rejects the slot still owned by the cached VI state and retains the original
+first-free order, busy writes, task completion and VI cadence. The pinned source
+derivative is generated by `tools/prepare_pal_framebuffer_ownership.py`.
+
 r59 corrects explicit Formation Save taking a RAM-only path. The exact portable
 writes through the original storage worker; normal cold restarts load the saved
 formation, including after Save → Load → global Save Game. See the
-[formation persistence evidence](docs/research/pal-formation-persistence.md).
+[formation persistence evidence](research/pal-formation-persistence.md).
 r60 additionally serializes native VI state publication and framebuffer getters
 with the existing SDK mutex, after a deterministic regression proved a pending
 swap could be overwritten. Two normal r59 fresh Training starts froze; r60 runtime
-validation remains in progress. See the [VI race evidence](docs/research/pal-vi-state-publication.md).
+validation remains in progress. See the [VI race evidence](research/pal-vi-state-publication.md).
 r62 extends the guarded original-font adapters to all six set-play help variants,
 the replay diagrams/Cancel prompt and Handicap L/Z–R footer. Set-play button names
 also follow the actual Type1–5/Free map. See the
-[control prompt correction](docs/research/pal-remaining-control-prompts.md).
+[control prompt correction](research/pal-remaining-control-prompts.md).
 The full r62 suite passed507 of510 tests, with3 historical NTSC diagnostics skipped (445.732 seconds). Verification is recorded in
-[acceptance](docs/releases/1.0-acceptance.md) and [HANDOFF](HANDOFF.md).
+[acceptance](releases/1.0-acceptance.md).
 
 The user owns the remaining functional acceptance, including match transitions,
 modes, physical controllers and sustained performance/audio. This is **not an
@@ -124,7 +133,7 @@ The current importer stores a canonical ROM as the private resource container. S
 
 ## Local working folder
 
-The canonical checkout is `/var/home/user/Documents/ChatGPT/ISS2000`; the system also resolves `/home/user/Documents/ChatGPT/ISS2000` to it. Prefer the actual `/var/home` path for importer/build provenance checks. Private PAL code and metadata are under `.local/pal-map-bound-01` and `.local/pal-native-metadata-04`; the current Linux development game build is `.local/pal-game-build`. Ignored historical US builds and receipts remain preserved.
+The canonical checkout is the repository root. If it is also reachable through a symbolic link, prefer the resolved path for importer/build provenance checks. Private PAL code and metadata are under `.local/pal-map-bound-01` and `.local/pal-native-metadata-04`; the current Linux development game build is `.local/pal-game-build`. Ignored historical US builds and receipts remain preserved.
 
 ## Private inputs
 
@@ -142,7 +151,7 @@ To import, add `--output` with a fresh destination. The command refuses existing
 
 The preserved US revision 0 input is `.local/rom.z64`, cartridge identifier `NISE`, SHA-256 `e18e87c062a66002c0cbd7e2dd793ef755609e70675d5679df0396d4b6c67850`. Keep regional ROMs and saves separate; no automatic conversion is implemented. The attached PAL edition is English/German; Spanish support is not inherited from US.
 
-ROMs, extracted assets, generated original code, binaries, saves and captures are private and are not distributed in the source checkpoint. Other recomp projects are workflow references, not comparison targets. Future selectable roster/team/flag/kit packs remain a [proposal](docs/research/roster-pack-plan.md); no pack loader or selector is implemented.
+ROMs, extracted assets, generated original code, binaries, saves and captures are private and are not distributed in the source checkpoint. Other recomp projects are workflow references, not comparison targets. Future selectable roster/team/flag/kit packs remain a [proposal](research/roster-pack-plan.md); no pack loader or selector is implemented.
 
 ## Current PAL development build
 
@@ -152,7 +161,7 @@ The native game requires independently prepared pinned runtime/RT64 archives, or
 cmake --build .local/pal-game-build --target iss2000 -j4
 ```
 
-See [PAL code mapping](docs/research/pal-code-map.md), [runtime lookup/build requirements](docs/runtime-lookup-bridge.md) and `HANDOFF.md` before preparing a fresh configuration. A successful link or unit suite does not replace actual gameplay acceptance. The portable production binaries disable input fixtures and render-evidence instrumentation; see the separate final-package acceptance record.
+See [PAL code mapping](research/pal-code-map.md), [runtime lookup/build requirements](runtime-lookup-bridge.md) and [native build inputs](research/native-build-inputs.md) before preparing a fresh configuration. A successful link or unit suite does not replace actual gameplay acceptance. The portable production binaries disable input fixtures and render-evidence instrumentation; see the separate final-package acceptance record.
 
 ## Historical US boot diagnostic on Linux
 
@@ -193,8 +202,8 @@ AI tools assisted research, implementation, testing and documentation under djul
 
 ## Research and remaining validation
 
-Both supplied regional inputs required byte-order normalization. Their resident/overlay maps, host-service boundaries, timekeeping and save identities were recovered separately. Original PAL simulation keeps its regional timestep compensation, while presentation settings remain separate; see [simulation pace](docs/research/pal-simulation-pace.md) and [match-clock evidence](docs/research/pal-match-clock.md). The [Career acceptance route](docs/research/pal-career-acceptance.md) records the genuine tested menu/save/restart path. No RAM-forced progression or invented save data counts as acceptance.
+Both supplied regional inputs required byte-order normalization. Their resident/overlay maps, host-service boundaries, timekeeping and save identities were recovered separately. Original PAL simulation keeps its regional timestep compensation, while presentation settings remain separate; see [simulation pace](research/pal-simulation-pace.md) and [match-clock evidence](research/pal-match-clock.md). The [Career acceptance route](research/pal-career-acceptance.md) records the genuine tested menu/save/restart path. No RAM-forced progression or invented save data counts as acceptance.
 
 ## Attribution
 
-International Superstar Soccer 2000 and its original code/assets belong to their original creators and rightsholders, including Konami. This project is unofficial and unaffiliated. Thanks to the authors and contributors of [N64Recomp](https://github.com/N64Recomp/N64Recomp), [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime), [RT64](https://github.com/rt64/rt64), [spimdisasm](https://github.com/Decompollaborate/spimdisasm), and [Rabbitizer](https://github.com/Decompollaborate/rabbitizer). See [CREDITS.md](CREDITS.md). Upstream code is not vendored in this checkpoint; preserve all upstream notices when integrating it.
+International Superstar Soccer 2000 and its original code/assets belong to their original creators and rightsholders, including Konami. This project is unofficial and unaffiliated. Thanks to the authors and contributors of [N64Recomp](https://github.com/N64Recomp/N64Recomp), [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime), [RT64](https://github.com/rt64/rt64), [spimdisasm](https://github.com/Decompollaborate/spimdisasm), and [Rabbitizer](https://github.com/Decompollaborate/rabbitizer). See [CREDITS.md](../CREDITS.md). Upstream code is not vendored in this checkpoint; preserve all upstream notices when integrating it.

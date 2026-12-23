@@ -13,3 +13,32 @@ build/
 
 # Portable deliveries and user-imported ROM/config/saves stay local.
 /portable/
+
+# Private runtime data, imports and recovery files (default data/ location).
+/data/
+/screenshots/
+*.[mM][pP][kK]
+*.[mM][pP][kK].bak
+*.invalid-backup
+*.import-lock
+.iss2000-import-*.tmp
+.pc-settings.transaction.*/
+
+# User-supplied ROMs and archives, any letter case.
+*.[zZ]64
+*.[vV]64
+*.[nN]64
+*.[zZ][iI][pP]
+
+# Local build and development outputs.
+/build-*/
+/cmake-build-*/
+/CMakeFiles/
+/CMakeCache.txt
+/compile_commands.json
+/.venv/
+/.pytest_cache/
+/.cache/
+
+# Private agent process notes.
+/HANDOFF.md
