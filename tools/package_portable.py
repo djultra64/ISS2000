@@ -33,16 +33,40 @@ def _windows_name(name):
 
 ROOT=Path(__file__).resolve().parents[1]
 REVISIONS=('iss2000-pal-en-de-rev0','iss2000-us-rev0')
+MANIFEST='recomplauncher.json'
+APPDIR_ASSETS=('AppRun','iss2000.desktop','iss2000.png')
+RELEASE_OFF={'ISS2000_ENABLE_INPUT_TESTING':'input_testing',
+             'ISS2000_ENABLE_RENDER_EVIDENCE':'render_evidence'}
 
 
-def _build_identity(revision, executable, release, build_dir):
+def _launcher_manifest(path, revision):
+    if path is None:
+        path=ROOT/MANIFEST
+        # The repository manifest asks for the PAL ROM; other revisions need their own.
+        if revision!=REVISIONS[0] or not path.exists():return None
+    path=_file(path)
+    if path.stat().st_size>1024*1024:
+        raise ValueError(f'Launcher manifest exceeds 1 MiB: {path}')
+    try:
+        manifest=json.loads(path.read_bytes().decode('utf-8'))
+    except ValueError as error:
+        raise ValueError(f'Launcher manifest must be UTF-8 JSON: {path}') from error
+    if not isinstance(manifest,dict) or type(manifest.get('format')) is not int or manifest['format']!=1:
+        raise ValueError(f'Launcher manifest must be a JSON object with "format": 1: {path}')
+    return path
+
+
+def _build_identity(revision, executable, release, build_dir, version):
     if revision not in REVISIONS:
         raise ValueError('Unsupported package ROM revision')
     profile=json.loads((ROOT/'config/roms'/f'{revision}.json').read_text())
     identity={key:profile[key] for key in ('revision_id','sha256','size','cartridge_id')}
     identity['language']='en'
     build={'kind':'production-prepared' if release else 'development',
-           'input_testing':None,'runtime_acceptance':'not established by packaging'}
+           'version':version,'input_testing':None,'render_evidence':None,
+           'runtime_acceptance':'not established by packaging'}
+    if version is not None and not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?',version):
+        raise ValueError('Version must look like 0.8.0')
     if release:
         if build_dir is None:
             raise ValueError('Release preparation requires the matching build directory')
@@ -56,13 +80,14 @@ def _build_identity(revision, executable, release, build_dir):
             if match:values[match[1]]=match[2]
         if values.get('ISS2000_ROM_REVISION')!=revision:
             raise ValueError('Build revision differs from package revision')
-        if values.get('ISS2000_ENABLE_INPUT_TESTING','').upper() not in ('OFF','FALSE','NO','0'):
-            raise ValueError('Release preparation requires ISS2000_ENABLE_INPUT_TESTING=OFF')
+        for option in RELEASE_OFF:
+            if values.get(option,'').upper() not in ('OFF','FALSE','NO','0'):
+                raise ValueError(f'Release preparation requires {option}=OFF')
         if executable.resolve().parent not in (build_dir,build_dir/'Release',build_dir/'RelWithDebInfo'):
             raise ValueError('Executable does not belong to the selected build directory')
         if executable.stat().st_mtime_ns<cache.stat().st_mtime_ns:
             raise ValueError('Executable predates the selected build configuration; rebuild it')
-        build['input_testing']=False
+        build.update(dict.fromkeys(RELEASE_OFF.values(),False))
     return identity,build
 
 
@@ -78,18 +103,25 @@ def _write_build_info(output, platform, identity, build):
 
 
 def package(platform, executable, output, libraries=(), notices=(), *,
-            revision=REVISIONS[0], release=False, build_dir=None):
+            revision=REVISIONS[0], release=False, build_dir=None,
+            version=None, launcher_manifest=None, appdir=False):
     """Validate first, then copy supplied files; preserve every source input.
 
     Notices are explicit (source, destination filename) pairs copied to licenses/.
     Dependencies may be symlinks, but package copies contain regular files under
     the supplied dependency name. Windows layouts are prepared without executing
     the supplied program. No runnable/game compatibility claim is implied.
+
+    The repository's recomplauncher.json is included by default for the PAL
+    revision. With appdir, lay out a Linux AppDir for an AppImage tool instead
+    of a portable folder: it has no data folders, launch.sh or README.txt.
     """
     if platform not in ('linux','windows'):
         raise ValueError('Platform must be linux or windows')
+    if appdir and platform!='linux':
+        raise ValueError('An AppDir can only be created for Linux')
     executable=_file(executable)
-    identity,build=_build_identity(revision,executable,release,build_dir)
+    identity,build=_build_identity(revision,executable,release,build_dir,version)
     if platform=='windows' and executable.suffix.lower()!='.exe':
         raise ValueError('Windows executable must have an .exe filename')
     libraries=[_file(path) for path in libraries]
@@ -128,7 +160,11 @@ def package(platform, executable, output, libraries=(), notices=(), *,
         except UnicodeError as error:
             raise ValueError(f'Notice must be UTF-8 text: {source}') from error
         validated_notices.append((source,name))
-    reserved={'data','screenshots','lib','licenses','readme.txt','launch.sh','build-info.json'}
+    manifest=_launcher_manifest(launcher_manifest,revision)
+    if appdir and manifest is None:
+        raise ValueError('An AppDir requires a launcher manifest')
+    assets=[_file(ROOT/'packaging'/name) for name in APPDIR_ASSETS] if appdir else []
+    reserved={'data','screenshots','lib','licenses','readme.txt','launch.sh','build-info.json',MANIFEST}
     if executable.name.casefold() in reserved:
         raise ValueError('Executable filename conflicts with portable layout')
     if platform=='windows' and executable.name.casefold() in seen:
@@ -137,7 +173,8 @@ def package(platform, executable, output, libraries=(), notices=(), *,
     if output.exists() or any(path.is_symlink() for path in (output,*output.parents)):
         raise ValueError('Output must be a fresh folder without symlinked parents')
     resolved=output.resolve()
-    for source in [executable,*libraries,*[source for source,_ in validated_notices]]:
+    for source in [executable,*libraries,*[source for source,_ in validated_notices],
+                   *([manifest] if manifest else []),*assets]:
         source=source.resolve()
         if resolved.is_relative_to(source) or source.is_relative_to(resolved):
             raise ValueError('Output must be disjoint from every input file')
@@ -147,11 +184,12 @@ def package(platform, executable, output, libraries=(), notices=(), *,
         raise ValueError('Output parent directory must already exist')
     output.mkdir()
     try:
-        shutil.copy2(executable.resolve(),output/executable.name)
+        app=output/'usr/bin/iss2000' if appdir else output/executable.name
+        if appdir:app.parent.mkdir(parents=True)
+        shutil.copy2(executable.resolve(),app)
         if platform=='linux':
-            app=output/executable.name
             app.chmod(app.stat().st_mode|stat.S_IXUSR|stat.S_IXGRP|stat.S_IXOTH)
-            dependency_dir=output/'lib';dependency_dir.mkdir()
+            dependency_dir=output/('usr/lib' if appdir else 'lib');dependency_dir.mkdir()
         else:
             dependency_dir=output
         for library in libraries:
@@ -160,6 +198,12 @@ def package(platform, executable, output, libraries=(), notices=(), *,
             notice_dir=output/'licenses';notice_dir.mkdir()
             for source,name in validated_notices:
                 shutil.copy2(source.resolve(),notice_dir/name)
+        if manifest:shutil.copy2(manifest.resolve(),output/MANIFEST)
+        if appdir:
+            for asset in assets:shutil.copy2(asset.resolve(),output/asset.name)
+            (output/'AppRun').chmod(0o755)
+            _write_build_info(output,platform,identity,build)
+            return output
         (output/'data').mkdir()
         (output/'screenshots').mkdir()
         if platform=='linux':
@@ -167,8 +211,7 @@ def package(platform, executable, output, libraries=(), notices=(), *,
             launcher.write_text('#!/bin/sh\nset -eu\n'
                 'BASE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'
                 'export LD_LIBRARY_PATH="$BASE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
-                'cd -- "$BASE"\n'
-                'exec "$BASE"/'+shlex.quote(executable.name)+' "$@" >>"$BASE/data/runtime.log" 2>&1\n')
+                'exec "$BASE"/'+shlex.quote(executable.name)+' "$@"\n')
             launcher.chmod(0o755)
         launch='Run ./launch.sh' if platform=='linux' else 'Run '+executable.name
         (output/'README.txt').write_text('ISS2000 portable folder\n\n'+launch+'.\n'
@@ -178,7 +221,8 @@ def package(platform, executable, output, libraries=(), notices=(), *,
             f'Canonical SHA-256: {identity["sha256"]}\n'
             'The application prompts for your supported ROM on first launch.\n'
             'Keep portable settings and saves in data/ beside the executable.\n'
-            'On Linux, launch.sh appends execution details to data/runtime.log for troubleshooting.\n'
+            'Troubleshooting details are in data/logs/iss2000.log.\n'
+            'When started by RecompLauncher, the same files are in its recompdata/ folder instead.\n'
             'Open Option, then PC Settings, for graphics, presentation and controllers.\n'
             'Original game Resolution is fixed at High; PC render resolution is separate.\n'
             'Filtering selects 2D Original or 2D Bilinear; Original is the default.\n'
@@ -212,17 +256,22 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--library',type=Path,action='append',default=[])
     parser.add_argument('--revision',choices=REVISIONS,default=REVISIONS[0])
-    parser.add_argument('--release',action='store_true',help='Require a completed matching build with the input fixture disabled')
+    parser.add_argument('--release',action='store_true',help='Require a completed matching build with input testing and render evidence disabled')
     parser.add_argument('--build-dir',type=Path,help='Matching CMake build directory required by --release')
+    parser.add_argument('--version',help='Application version recorded in build-info.json, such as 0.8.0')
+    parser.add_argument('--launcher-manifest',type=Path,metavar='PATH',
+                        help='recomplauncher.json to include (default: the repository copy, for the PAL revision)')
+    parser.add_argument('--appdir',action='store_true',help='Lay out a Linux AppDir for an AppImage tool instead of a portable folder')
     parser.add_argument('--notice',type=_notice_argument,action='append',default=[],metavar='SOURCE=DESTINATION_FILENAME')
     args=parser.parse_args()
     try:
         result=package(args.platform,args.executable,args.output,args.library,args.notice,
-                       revision=args.revision,release=args.release,build_dir=args.build_dir)
+                       revision=args.revision,release=args.release,build_dir=args.build_dir,
+                       version=args.version,launcher_manifest=args.launcher_manifest,appdir=args.appdir)
     except (OSError,ValueError) as error:
         print(f'Portable packaging error: {error}',file=sys.stderr)
         return 1
-    print(f'Portable {args.platform} layout created: {result}')
+    print(f'{"AppDir" if args.appdir else "Portable "+args.platform} layout created: {result}')
     return 0
 
 

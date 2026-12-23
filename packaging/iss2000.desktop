@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ISS2000 Recompiled
+Comment=Native PC port that plays from your own game ROM
+Exec=iss2000
+Icon=iss2000
+Categories=Game;SportsGame;
+Terminal=false

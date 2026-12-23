@@ -1,0 +1,199 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "ISS2000 Recompiled",
+  "repo": "djultra64/ISS2000",
+  "inputs": [
+    {
+      "id": "game", "role": "game",
+      "label": "International Superstar Soccer 2000 (Europe, English/German) ROM (.z64, .n64 or .v64)",
+      "help": "Your own unmodified dump of the European cartridge. The USA version doesn't work.",
+      "formats": [{ "type": "file", "extensions": ["z64", "n64", "v64"] }],
+      "check": { "n64_id": "IS", "ids": ["NISX"] },
+      "dumps": [
+        { "name": "Europe (English/German)", "size": 16777216, "crc32": "69572558" },
+        { "name": "Europe (English/German)", "size": 16777216, "crc32": "61799242" },
+        { "name": "Europe (English/German)", "size": 16777216, "crc32": "639ba67c" }
+      ]
+    }
+  ],
+  "start": { "program": ["iss2000.exe", "ISS2000.AppImage", "launch.sh"] },
+  "prepare": {
+    "program": ["iss2000.exe", "ISS2000.AppImage", "launch.sh"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Checking and importing your ROM",
+    "done": ["{data}/iss2000-pal-en-de.z64"],
+    "keeps_copy": true
+  },
+  "config": [
+    { "id": "main", "format": "json", "file": [{ "path": "{data}/graphics.json" }],
+      "ensure": { "schemaVersion": "1", "aspectRatio": "\"16:9\"", "resolution": "\"720\"", "refreshRate": "\"60\"" } },
+    { "id": "input", "format": "json", "file": [{ "path": "{data}/input-preferences.json" }],
+      "ensure": { "schemaVersion": "2" } }
+  ],
+  "settings": [
+    { "id": "fullscreen", "label": "Window", "group": "Display",
+      "choices": [
+        { "label": "Windowed", "set": { "fullscreen": "false" } },
+        { "label": "Full screen", "set": { "fullscreen": "true" } }
+      ],
+      "defaults": { "fullscreen": "false" } },
+    { "id": "resolution", "label": "Resolution", "group": "Display", "help": "What the game draws at. Original is the console's own.",
+      "choices": [
+        { "label": "Original", "set": { "resolution": "\"Original\"" } },
+        { "label": "720p", "set": { "resolution": "\"720\"" } },
+        { "label": "900p", "set": { "resolution": "\"900\"" } },
+        { "label": "1080p", "set": { "resolution": "\"1080\"" } },
+        { "label": "1440p", "set": { "resolution": "\"1440\"" } },
+        { "label": "1800p", "set": { "resolution": "\"1800\"" } },
+        { "label": "4K", "set": { "resolution": "\"2160\"" } }
+      ],
+      "defaults": { "resolution": "\"720\"" } },
+    { "id": "aspect", "label": "Aspect Ratio", "group": "Display", "help": "4:3 is the console's own.",
+      "choices": [
+        { "label": "16:9", "set": { "aspectRatio": "\"16:9\"", "schemaVersion": "1" } },
+        { "label": "4:3", "set": { "aspectRatio": "\"4:3\"", "schemaVersion": "1" } }
+      ],
+      "defaults": { "aspectRatio": "\"16:9\"", "schemaVersion": "1" } },
+    { "id": "framerate", "label": "Frame Rate", "group": "Display", "help": "Higher rates smooth the picture. Game speed stays the same.",
+      "choices": [
+        { "label": "Original", "set": { "refreshRate": "\"Original\"" } },
+        { "label": "60 FPS", "set": { "refreshRate": "\"60\"" } },
+        { "label": "120 FPS", "set": { "refreshRate": "\"120\"" } }
+      ],
+      "defaults": { "refreshRate": "\"60\"" } },
+    { "id": "filter", "label": "2D Filter", "group": "Display", "help": "Bilinear softens menus and other 2D artwork.",
+      "choices": [
+        { "label": "Original", "set": { "filter2D": "\"Original\"" } },
+        { "label": "Bilinear", "set": { "filter2D": "\"Bilinear\"" } }
+      ],
+      "defaults": { "filter2D": "\"Original\"" } },
+    { "id": "p1_prompts", "label": "Player 1 Button Prompts", "group": "Controls", "in": "input", "help": "Automatic follows the controller in use.",
+      "choices": [
+        { "label": "Automatic", "set": { "ports/p1/manualFamily": "\"auto\"" } },
+        { "label": "Xbox", "set": { "ports/p1/manualFamily": "\"xbox\"" } },
+        { "label": "PlayStation", "set": { "ports/p1/manualFamily": "\"playstation\"" } },
+        { "label": "Nintendo Switch", "set": { "ports/p1/manualFamily": "\"switch\"" } }
+      ],
+      "defaults": { "ports/p1/manualFamily": "\"auto\"" } },
+    { "id": "p1_vibration", "label": "Player 1 Vibration", "group": "Controls", "in": "input",
+      "choices": [
+        { "label": "On", "set": { "ports/p1/vibration": "true" } },
+        { "label": "Off", "set": { "ports/p1/vibration": "false" } }
+      ],
+      "defaults": { "ports/p1/vibration": "true" } },
+    { "id": "p1_control_type", "label": "Player 1 Control Type", "group": "Controls", "in": "input", "help": "Free uses the layout you make in the game's Edit Controller.",
+      "choices": [
+        { "label": "Type 1", "set": { "ports/p1/footballScheme": "\"type1\"" } },
+        { "label": "Type 2", "set": { "ports/p1/footballScheme": "\"type2\"" } },
+        { "label": "Type 3", "set": { "ports/p1/footballScheme": "\"type3\"" } },
+        { "label": "Type 4", "set": { "ports/p1/footballScheme": "\"type4\"" } },
+        { "label": "Type 5", "set": { "ports/p1/footballScheme": "\"type5\"" } },
+        { "label": "Free", "set": { "ports/p1/footballScheme": "\"free\"" } }
+      ],
+      "defaults": { "ports/p1/footballScheme": "\"type1\"" } },
+    { "id": "p2_prompts", "label": "Player 2 Button Prompts", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "Automatic", "set": { "ports/p2/manualFamily": "\"auto\"" } },
+        { "label": "Xbox", "set": { "ports/p2/manualFamily": "\"xbox\"" } },
+        { "label": "PlayStation", "set": { "ports/p2/manualFamily": "\"playstation\"" } },
+        { "label": "Nintendo Switch", "set": { "ports/p2/manualFamily": "\"switch\"" } }
+      ],
+      "defaults": { "ports/p2/manualFamily": "\"auto\"" } },
+    { "id": "p2_vibration", "label": "Player 2 Vibration", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "On", "set": { "ports/p2/vibration": "true" } },
+        { "label": "Off", "set": { "ports/p2/vibration": "false" } }
+      ],
+      "defaults": { "ports/p2/vibration": "true" } },
+    { "id": "p2_control_type", "label": "Player 2 Control Type", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "Type 1", "set": { "ports/p2/footballScheme": "\"type1\"" } },
+        { "label": "Type 2", "set": { "ports/p2/footballScheme": "\"type2\"" } },
+        { "label": "Type 3", "set": { "ports/p2/footballScheme": "\"type3\"" } },
+        { "label": "Type 4", "set": { "ports/p2/footballScheme": "\"type4\"" } },
+        { "label": "Type 5", "set": { "ports/p2/footballScheme": "\"type5\"" } },
+        { "label": "Free", "set": { "ports/p2/footballScheme": "\"free\"" } }
+      ],
+      "defaults": { "ports/p2/footballScheme": "\"type1\"" } },
+    { "id": "p3_prompts", "label": "Player 3 Button Prompts", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "Automatic", "set": { "ports/p3/manualFamily": "\"auto\"" } },
+        { "label": "Xbox", "set": { "ports/p3/manualFamily": "\"xbox\"" } },
+        { "label": "PlayStation", "set": { "ports/p3/manualFamily": "\"playstation\"" } },
+        { "label": "Nintendo Switch", "set": { "ports/p3/manualFamily": "\"switch\"" } }
+      ],
+      "defaults": { "ports/p3/manualFamily": "\"auto\"" } },
+    { "id": "p3_vibration", "label": "Player 3 Vibration", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "On", "set": { "ports/p3/vibration": "true" } },
+        { "label": "Off", "set": { "ports/p3/vibration": "false" } }
+      ],
+      "defaults": { "ports/p3/vibration": "true" } },
+    { "id": "p3_control_type", "label": "Player 3 Control Type", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "Type 1", "set": { "ports/p3/footballScheme": "\"type1\"" } },
+        { "label": "Type 2", "set": { "ports/p3/footballScheme": "\"type2\"" } },
+        { "label": "Type 3", "set": { "ports/p3/footballScheme": "\"type3\"" } },
+        { "label": "Type 4", "set": { "ports/p3/footballScheme": "\"type4\"" } },
+        { "label": "Type 5", "set": { "ports/p3/footballScheme": "\"type5\"" } },
+        { "label": "Free", "set": { "ports/p3/footballScheme": "\"free\"" } }
+      ],
+      "defaults": { "ports/p3/footballScheme": "\"type1\"" } },
+    { "id": "p4_prompts", "label": "Player 4 Button Prompts", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "Automatic", "set": { "ports/p4/manualFamily": "\"auto\"" } },
+        { "label": "Xbox", "set": { "ports/p4/manualFamily": "\"xbox\"" } },
+        { "label": "PlayStation", "set": { "ports/p4/manualFamily": "\"playstation\"" } },
+        { "label": "Nintendo Switch", "set": { "ports/p4/manualFamily": "\"switch\"" } }
+      ],
+      "defaults": { "ports/p4/manualFamily": "\"auto\"" } },
+    { "id": "p4_vibration", "label": "Player 4 Vibration", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "On", "set": { "ports/p4/vibration": "true" } },
+        { "label": "Off", "set": { "ports/p4/vibration": "false" } }
+      ],
+      "defaults": { "ports/p4/vibration": "true" } },
+    { "id": "p4_control_type", "label": "Player 4 Control Type", "group": "Players 2 to 4", "in": "input",
+      "choices": [
+        { "label": "Type 1", "set": { "ports/p4/footballScheme": "\"type1\"" } },
+        { "label": "Type 2", "set": { "ports/p4/footballScheme": "\"type2\"" } },
+        { "label": "Type 3", "set": { "ports/p4/footballScheme": "\"type3\"" } },
+        { "label": "Type 4", "set": { "ports/p4/footballScheme": "\"type4\"" } },
+        { "label": "Type 5", "set": { "ports/p4/footballScheme": "\"type5\"" } },
+        { "label": "Free", "set": { "ports/p4/footballScheme": "\"free\"" } }
+      ],
+      "defaults": { "ports/p4/footballScheme": "\"type1\"" } }
+  ],
+  "groups": [{ "id": "Players 2 to 4", "advanced": true }],
+  "saves": ["{data}/saves/iss2000-pal-en-de-rev0/*.mpk", "{data}/input-preferences.json"],
+  "folders": {
+    "data": [{ "path": "{data}" }],
+    "saves": [{ "path": "{data}/saves" }],
+    "settings": [{ "path": "{data}" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "game": [{ "path": "{data}" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
+    { "id": "settings", "label": "Open Settings Folder", "open": "settings" },
+    { "id": "logs", "label": "Open Logs Folder", "open": "logs" }
+  ],
+  "exit_codes": {
+    "65": "That ROM is damaged or isn't the European (English/German) release. Set the game up again with your own copy.",
+    "73": "It couldn't write to its data folder. Check the free space and that the folder isn't read-only.",
+    "74": "Its imported ROM is missing or damaged. Set the game up again with your own copy.",
+    "75": "It couldn't start Vulkan. Update your graphics driver.",
+    "78": "It couldn't read one of its settings files. Open the Settings folder and rename graphics.json or input-preferences.json, then press Play again."
+  },
+  "looks": { "graphics": "vulkan" },
+  "mods": false,
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.2" } },
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.2" } },
+    "minimum": {
+      "os": "Windows 10 or 11 (64-bit), or 64-bit Linux with glibc 2.35 or newer",
+      "gpu": "A graphics card and driver with Vulkan 1.2"
+    }
+  }
+}

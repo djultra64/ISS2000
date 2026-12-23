@@ -21,8 +21,7 @@ class PortablePackageTests(unittest.TestCase):
             environment=dict(os.environ,LD_LIBRARY_PATH='/existing library path')
             run=subprocess.run([str(output/'launch.sh'),'two words','literal;$(nothing)'],
                 cwd=root,env=environment,text=True,capture_output=True,check=True)
-            self.assertEqual(run.stdout,'')
-            self.assertEqual((output/'data/runtime.log').read_text().splitlines(),[str(output),
+            self.assertEqual(run.stdout.splitlines(),[str(root),
                 str(output/'lib')+':/existing library path','two words','literal;$(nothing)'])
             self.assertEqual((output/'lib/libaudio.so.1').read_bytes(),b'synthetic dependency')
             self.assertTrue((output/'data').is_dir())
@@ -39,14 +38,13 @@ class PortablePackageTests(unittest.TestCase):
             package('linux',source,output)
             environment=dict(os.environ);environment.pop('LD_LIBRARY_PATH',None)
             run=subprocess.run([str(output/'launch.sh')],env=environment,text=True,capture_output=True,check=True)
-            self.assertEqual(run.stdout,'')
-            self.assertEqual((output/'data/runtime.log').read_text(),str(output/'lib'))
-            # A second launch preserves previous diagnostics and writes both streams.
+            self.assertEqual(run.stdout,str(output/'lib'))
+            # Both streams reach the caller; the program writes its own log.
             with source.open('a') as f:f.write('printf "stderr detail" >&2\n')
             # Repack a separate fixture to exercise stderr without changing the first package.
             other=root/'second portable';package('linux',source,other)
-            for _ in range(2):subprocess.run([str(other/'launch.sh')],env=environment,check=True)
-            self.assertEqual((other/'data/runtime.log').read_text(),(str(other/'lib')+'stderr detail')*2)
+            run=subprocess.run([str(other/'launch.sh')],env=environment,text=True,capture_output=True,check=True)
+            self.assertEqual((run.stdout,run.stderr),(str(other/'lib'),'stderr detail'))
 
     def test_windows_copies_only_explicit_executable_and_root_dlls_without_running(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -205,7 +203,7 @@ class PortableBuildMetadataTests(unittest.TestCase):
         import json
         with tempfile.TemporaryDirectory() as t:
             root=Path(t);build=root/'build';build.mkdir();cache=build/'CMakeCache.txt'
-            cache.write_text('ISS2000_ROM_REVISION:STRING=iss2000-pal-en-de-rev0\nISS2000_ENABLE_INPUT_TESTING:BOOL=OFF\n')
+            cache.write_text('ISS2000_ROM_REVISION:STRING=iss2000-pal-en-de-rev0\nISS2000_ENABLE_INPUT_TESTING:BOOL=OFF\nISS2000_ENABLE_RENDER_EVIDENCE:BOOL=OFF\n')
             exe=build/'iss2000';exe.write_bytes(b'synthetic production binary');out=root/'out'
             package('linux',exe,out,release=True,build_dir=build)
             info=json.loads((out/'build-info.json').read_text());self.assertEqual(info['build']['kind'],'production-prepared');self.assertIs(info['build']['input_testing'],False)
@@ -215,7 +213,7 @@ class PortableBuildMetadataTests(unittest.TestCase):
             root=Path(t);build=root/'build';build.mkdir();exe=build/'iss2000';out=root/'out';cache=build/'CMakeCache.txt'
             cases=[('ON','iss2000-pal-en-de-rev0',False,False),('OFF','iss2000-us-rev0',False,False),('OFF','iss2000-pal-en-de-rev0',True,False),('OFF','iss2000-pal-en-de-rev0',False,True)]
             for fixture,revision,stale,external in cases:
-                cache.write_text(f'ISS2000_ROM_REVISION:STRING={revision}\nISS2000_ENABLE_INPUT_TESTING:BOOL={fixture}\n')
+                cache.write_text(f'ISS2000_ROM_REVISION:STRING={revision}\nISS2000_ENABLE_INPUT_TESTING:BOOL={fixture}\nISS2000_ENABLE_RENDER_EVIDENCE:BOOL=OFF\n')
                 source=root/'external' if external else exe;source.write_bytes(b'synthetic')
                 if stale:os.utime(source,ns=(1,1))
                 with self.subTest(cases=(fixture,revision,stale,external)),self.assertRaises(ValueError):package('linux',source,out,release=True,build_dir=build)
@@ -235,7 +233,7 @@ class PortableProductionPathTests(unittest.TestCase):
     def test_release_rejects_embedded_developer_home_paths_in_program_or_library(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t);build=root/'build';build.mkdir()
-            (build/'CMakeCache.txt').write_text('ISS2000_ROM_REVISION:STRING=iss2000-pal-en-de-rev0\nISS2000_ENABLE_INPUT_TESTING:BOOL=OFF\n')
+            (build/'CMakeCache.txt').write_text('ISS2000_ROM_REVISION:STRING=iss2000-pal-en-de-rev0\nISS2000_ENABLE_INPUT_TESTING:BOOL=OFF\nISS2000_ENABLE_RENDER_EVIDENCE:BOOL=OFF\n')
             exe=build/'iss2000';lib=root/'libaudio.so.1';out=root/'out'
             for payload,target in [(b'/home/developer/project/file.cpp',exe),(b'/var/home/developer/deps/file.cpp',lib),(b'C:\\Users\\Developer\\project\\file.cpp',exe)]:
                 exe.write_bytes(b'synthetic executable');lib.write_bytes(b'synthetic library');target.write_bytes(payload)
