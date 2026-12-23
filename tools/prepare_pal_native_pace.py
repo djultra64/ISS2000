@@ -34,6 +34,17 @@ def derive(source:bytes)->bytes:
     local='    int c1cs = 0;\n'
     if text.count(local)!=1:raise ValueError('Original frame locals are not unique')
     text=text.replace(local,local+'    const bool iss2000_entered_steady_field = iss2000_steady_high_field(rdram);\n    bool iss2000_skip_second_field_step = false;\n')
+    poll="""    // 0x800010A4: jal         0x8005A690
+    // 0x800010A8: nop
+
+    LOOKUP_FUNC(0x8005A690)(rdram, ctx);"""
+    if text.count(poll)!=1:raise ValueError('Original second controller read is not unique')
+    text=text.replace(poll,poll.replace('    LOOKUP_FUNC(0x8005A690)(rdram, ctx);',
+        '    // Skip the SI read and wait together when no step will use the press.\n'
+        '    if (iss2000_entered_steady_field && iss2000_steady_high_field(rdram) &&\n'
+        '        MEM_BU(0, S32(0x8012E67F)) == 0)\n'
+        '        goto after_53;\n'
+        '    LOOKUP_FUNC(0x8005A690)(rdram, ctx);'))
     call="""    // 0x800010C4: jal         0x80002D90
     // 0x800010C8: nop
 
@@ -63,15 +74,17 @@ def prepare(rom:Path,source:Path,output:Path)->dict:
     if hashlib.sha256(image[0x1830:0x1D28]).hexdigest()!=BODY_SHA256:
         raise ValueError('Pinned PAL original frame body digest mismatch')
     result=derive(source.read_bytes())
-    receipt=dict(schema=2,attribution='djultra64',revision='iss2000-pal-en-de-rev0',
+    receipt=dict(schema=3,attribution='djultra64',revision='iss2000-pal-en-de-rev0',
         rom_sha256=ROM_SHA256,original_entry='0x80000C30',original_symbol=ORIGINAL,
         original_rom='0x1830',original_size=1272,original_body_sha256=BODY_SHA256,
         original_source_sha256=SOURCE_SHA256,entry=ENTRY,file=FILE,
         generated_sha256=hashlib.sha256(result).hexdigest(),
         changed_callsite='0x800010C4',paired_skeletal_callsite='0x800010CC',
+        paired_input_callsites=['0x800010A4','0x800010BC'],
         first_callsite_unchanged='0x80000D34',first_skeletal_callsite_unchanged='0x80000E54',
         guard='Original frame pointer 8013B418, HIGH 1 and scene 0604 at entry and second call',
-        preserved=['first stage update','other scenes and transitions','input reads and SI waits',
+        preserved=['first stage update','other scenes and transitions','first controller read and SI wait',
+            'second input path unless the steady HIGH step is skipped and 8012E67F is zero',
             'first original skeletal update and pose bake','camera and replay calls','HIGH framebuffer and VI state','audio and rendering'],
         no_game_execution=True)
     files={FILE:result,'receipt.json':(json.dumps(receipt,indent=2)+'\n').encode('utf-8')}

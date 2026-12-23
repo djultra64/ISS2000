@@ -32,12 +32,12 @@ The original instruction body SHA256 is
 the source SHA256 is
 `0ea1d11a153c80b2deaa2076313cb227bbba7c03a2ce09cdfd4fb5f6be3c8136`.
 
-The second dispatcher call and its paired skeletal update are conditionally omitted. The original frame
-pointer must equal `8013B418`, working HIGH must equal 1, and stage/substage must
-be `6/4` both at function entry and immediately before the duplicate call.
+The derivative omits the second dispatcher call and its paired skeletal update
+when the frame pointer equals `8013B418`, working HIGH equals 1, and stage/substage
+equals `6/4` both at function entry and before the duplicate pass.
 Every first pass remains original. Other scenes, changed resolutions and scene
 transitions retain the original second-call decision. HIGH framebuffer and VI
-selection, controller reads and SI waits, the first skeletal update `80031E74`
+selection, the first controller poll and SI wait, the first skeletal update `80031E74`
 at `80000E54`, both `80001128` camera/replay calls, audio, rendering and the
 surrounding frame instructions remain intact. The duplicate skeletal call at
 `800010CC` uses the same captured admission decision as `800010C4`; a stage
@@ -45,6 +45,26 @@ transition during an admitted original second step cannot accidentally separate
 that step from its skeletal update. The guard covers Training and other modes sharing
 steady scene `0604`, including its pause and replay states. It makes no global
 claim about all HIGH menu or transition animation rates.
+
+## Version 3 controller polling
+
+Version 2 still polled the controller before the skipped step. In matches and
+Training, `8000453C` computes `pressed = new & (old ^ new)` and saves the new
+held state. A press first seen by the second poll had no simulation step to
+consume it. The next frame's first poll cleared the press even if the button
+was still held.
+
+When the steady HIGH guard holds and `8012E67F` is zero, version 3 skips the
+second start-read at `800010A4` and the matching SI wait and packet update at
+`800010BC` together. It resumes at `800010D4` for the second `80001128` call.
+When the byte is nonzero, the original code starts the read and branches past
+`8000453C`. That path retains the existing stage and skeletal guards.
+
+Verification of this polling change was limited to source inspection and
+compilation. The existing CPU regression expectations were updated. Neither
+the tests nor the game were run for this change.
+
+## Earlier CPU regression coverage
 
 The focused CPU regression compiles five independently hash-pinned genuine PAL
 frame/stage translations and the derivative against actual HIGH Training RAM.

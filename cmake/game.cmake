@@ -161,7 +161,7 @@ if(ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
   # upstream static archive from being extracted; pinned checkout stays pristine.
   target_sources(iss2000 PRIVATE "${ISS2000_PAL_TIMING}/events.cpp")
   set(ISS2000_PAL_ROM "${CMAKE_SOURCE_DIR}/.local/inputs/pal-en-de/rom.z64" CACHE FILEPATH "Private exact PAL ROM used to verify original rendering source generation")
-  set(ISS2000_PAL_NATIVE_PACE "${CMAKE_CURRENT_BINARY_DIR}/pal-native-pace-v2")
+  set(ISS2000_PAL_NATIVE_PACE "${CMAKE_CURRENT_BINARY_DIR}/pal-native-pace-v3")
   set(ISS2000_PAL_NATIVE_PACE_COMMAND "${Python3_EXECUTABLE}" -m tools.prepare_pal_native_pace
     --rom "${ISS2000_PAL_ROM}" --source "${ISS2000_GAME_GENERATED}/func_80000C30_resident.c"
     --output "${ISS2000_PAL_NATIVE_PACE}")

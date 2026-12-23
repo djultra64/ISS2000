@@ -77,9 +77,9 @@ int main(int,char** argv){std::ifstream f(argv[1],std::ios::binary);Bytes origin
   auto ram=original;byte(ram.data(),0x12de74,mode);byte(ram.data(),0x13b452,paused);byte(ram.data(),0x12de27,replay);transition=0;
   auto before=run(ram,false),after=run(ram,true);assert(before.calls==2&&after.calls==1);
   assert(before.actors==(paused?0u:2u)&&after.actors==(paused?0u:1u));assert(before.pauses==(paused?2u:0u)&&after.pauses==(paused?1u:0u));assert(before.tick==(paused?0u:2u)&&after.tick==(paused?0u:1u));
-  // Omit the paired duplicate stage and skeletal update; keep camera calls.
-  auto reduced=before.trace;auto second=std::find(std::find(reduced.begin(),reduced.end(),0x80002d90)+1,reduced.end(),0x80002d90);auto end=std::find(second,reduced.end(),0x80001128);assert(second!=reduced.end()&&end!=reduced.end());reduced.erase(second,end);assert(after.trace==reduced);
-  assert(std::count(after.trace.begin(),after.trace.end(),0x8005a690)==2);assert(std::count(after.trace.begin(),after.trace.end(),0x8000453c)==2);assert(std::count(after.trace.begin(),after.trace.end(),0x80031e74)==1);assert(std::count(after.trace.begin(),after.trace.end(),0x80001128)==2);
+  // Omit the second poll, stage and skeletal update. Keep both camera calls.
+  auto reduced=before.trace;auto second=std::find(std::find(reduced.begin(),reduced.end(),0x8005a690)+1,reduced.end(),0x8005a690);auto end=std::find(second,reduced.end(),0x80001128);assert(second!=reduced.end()&&end!=reduced.end());reduced.erase(second,end);assert(after.trace==reduced);
+  assert(std::count(after.trace.begin(),after.trace.end(),0x8005a690)==1);assert(std::count(after.trace.begin(),after.trace.end(),0x8000453c)==1);assert(std::count(after.trace.begin(),after.trace.end(),0x80031e74)==1);assert(std::count(after.trace.begin(),after.trace.end(),0x80001128)==2);
  }
  for(int scenario=0;scenario<9;++scenario){auto ram=original;transition=scenario;
   if(scenario==0)byte(ram.data(),0x13b42a,0);
