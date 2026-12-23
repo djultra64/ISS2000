@@ -85,6 +85,18 @@ extern "C" void iss2000_pal_storage_schedule(uint8_t*,recomp_context*,recomp_fun
 extern "C" void iss2000_pal_max_detail_models(uint8_t*,recomp_context*);
 extern "C" void iss2000_pal_max_detail_shadows(uint8_t*,recomp_context*);
 extern "C" void func_8004C59C_resident(uint8_t*,recomp_context*);
+extern "C" void func_8004E298_resident(uint8_t*,recomp_context*);
+extern "C" void iss2000_pal_full_audio_8004E298(uint8_t*,recomp_context*);
+#ifdef ISS2000_PAL_FULL_AUDIO_CROWD
+extern "C" void func_8004D814_resident(uint8_t*,recomp_context*);
+extern "C" void iss2000_pal_full_audio_8004D814(uint8_t*,recomp_context*);
+extern "C" void func_8004C244_resident(uint8_t*,recomp_context*);
+extern "C" void iss2000_pal_full_audio_8004C244(uint8_t*,recomp_context*);
+extern "C" void func_80052EE4_resident(uint8_t*,recomp_context*);
+extern "C" void iss2000_pal_full_audio_80052EE4(uint8_t*,recomp_context*);
+extern "C" void func_800533F4_resident(uint8_t*,recomp_context*);
+extern "C" void iss2000_pal_full_audio_800533F4(uint8_t*,recomp_context*);
+#endif
 extern "C" void func_80048660_resident(uint8_t*,recomp_context*);
 extern "C" void func_80008A54_resident(uint8_t*,recomp_context*);
 extern "C" void func_80007C2C_resident(uint8_t*,recomp_context*);
@@ -961,6 +973,18 @@ extern "C" recomp_func_t* __wrap_get_function(int32_t address){
         return &iss2000_pal_high_sprite_edges;
     if(uint32_t(address)==0x80000C30u && iss2000::registry.find(uint32_t(address))==&func_80000C30_resident)
         return &iss2000_pal_native_frame_pace;
+    if(uint32_t(address)==0x8004E298u && iss2000::registry.find(uint32_t(address))==&func_8004E298_resident)
+        return &iss2000_pal_full_audio_8004E298;
+#ifdef ISS2000_PAL_FULL_AUDIO_CROWD
+    if(uint32_t(address)==0x8004D814u && iss2000::registry.find(uint32_t(address))==&func_8004D814_resident)
+        return &iss2000_pal_full_audio_8004D814;
+    if(uint32_t(address)==0x8004C244u && iss2000::registry.find(uint32_t(address))==&func_8004C244_resident)
+        return &iss2000_pal_full_audio_8004C244;
+    if(uint32_t(address)==0x80052EE4u && iss2000::registry.find(uint32_t(address))==&func_80052EE4_resident)
+        return &iss2000_pal_full_audio_80052EE4;
+    if(uint32_t(address)==0x800533F4u && iss2000::registry.find(uint32_t(address))==&func_800533F4_resident)
+        return &iss2000_pal_full_audio_800533F4;
+#endif
     if(uint32_t(address)==0x8001D480u && iss2000::registry.find(uint32_t(address))==&func_8001D480_resident)
         return &iss2000_pal_framebuffer_allocator;
     if(uint32_t(address)==0x802A3464u && iss2000::registry.find(uint32_t(address))==&func_802A3464_overlay_3e83d0_8029eea0)

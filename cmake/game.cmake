@@ -213,6 +213,32 @@ if(ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" VERBATIM)
   add_dependencies(iss2000 iss2000_verify_pal_fixed_high)
   target_sources(iss2000 PRIVATE src/runtime/pal_options_skin.cpp src/runtime/pal_options_row_font.cpp src/runtime/pal_options_entry.cpp "${ISS2000_PAL_FIXED_HIGH}/pal_fixed_high_initializer.cpp")
+
+  option(ISS2000_PAL_FULL_AUDIO_CROWD "Use original Low crowd reactions alongside Training music in High" ON)
+  set(pal_audio_mode training)
+  set(pal_audio_entries 8004E298)
+  if(ISS2000_PAL_FULL_AUDIO_CROWD)
+    set(pal_audio_mode full)
+    list(APPEND pal_audio_entries 8004D814 8004C244 80052EE4 800533F4)
+    set_property(SOURCE src/runtime/native_game.cpp APPEND PROPERTY COMPILE_DEFINITIONS ISS2000_PAL_FULL_AUDIO_CROWD)
+  endif()
+  # Each mode has an immutable receipt. Keep the original resident symbols for the lookup identity checks.
+  set(ISS2000_PAL_FULL_AUDIO "${CMAKE_CURRENT_BINARY_DIR}/pal-full-audio-v1-${pal_audio_mode}")
+  set(ISS2000_PAL_FULL_AUDIO_COMMAND "${Python3_EXECUTABLE}" -m tools.prepare_pal_full_audio
+    --rom "${ISS2000_PAL_ROM}" --generated "${ISS2000_GAME_GENERATED}"
+    --mode "${pal_audio_mode}" --output "${ISS2000_PAL_FULL_AUDIO}")
+  execute_process(COMMAND ${ISS2000_PAL_FULL_AUDIO_COMMAND}
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" RESULT_VARIABLE pal_full_audio_result)
+  if(NOT pal_full_audio_result EQUAL 0)
+    message(FATAL_ERROR "Could not prepare the pinned PAL audio branches")
+  endif()
+  add_custom_target(iss2000_verify_pal_full_audio COMMAND ${ISS2000_PAL_FULL_AUDIO_COMMAND}
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" VERBATIM)
+  add_dependencies(iss2000 iss2000_verify_pal_full_audio)
+  foreach(pal_audio_entry IN LISTS pal_audio_entries)
+    target_sources(iss2000 PRIVATE "${ISS2000_PAL_FULL_AUDIO}/pal_full_audio_${pal_audio_entry}.cpp")
+  endforeach()
+
   set(ISS2000_PAL_FRAMEBUFFER_OWNERSHIP "${CMAKE_CURRENT_BINARY_DIR}/pal-framebuffer-ownership-v2")
   set(ISS2000_PAL_FRAMEBUFFER_OWNERSHIP_COMMAND "${Python3_EXECUTABLE}" -m tools.prepare_pal_framebuffer_ownership
     --rom "${ISS2000_PAL_ROM}" --source "${ISS2000_GAME_GENERATED}/func_8001D480_resident.c"
