@@ -26,6 +26,9 @@ namespace rom_detail {
 // Implementation primitives shared by the reader/writer and synthetic tests.
 std::vector<std::uint8_t> normalize_byte_order(std::span<const std::uint8_t> bytes);
 std::string sha256_hex(std::span<const std::uint8_t> bytes);
+// True only for the temporary names an import into destination generates.
+bool is_temporary_import(const std::filesystem::path& file,
+                         const std::filesystem::path& destination);
 void write_bytes_exclusive(const std::filesystem::path& destination,
                            std::span<const std::uint8_t> bytes);
 void ensure_bytes_storage(const std::filesystem::path& destination,

@@ -184,7 +184,7 @@ void run_original_guest(uint32_t address,uint8_t* rdram,recomp_context* ctx){
 }
 void runtime_message(const char* message){
     std::fprintf(stderr,"[Runtime] %s\n",message);std::fflush(stderr);
-    if(dialogs_allowed())SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"ISS2000: execution stopped",message,platform::window());
+    if(dialogs_allowed())SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"ISS2000: execution stopped",message,on_main_thread()?platform::window():nullptr);
 }
 void on_game_init(uint8_t* rdram,recomp_context*){
     platform::set_rdram(rdram);

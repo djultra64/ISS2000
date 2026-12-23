@@ -1,8 +1,10 @@
 // Original project work: djultra64.
 #include "graphics_settings.hpp"
+#include "volume_root.hpp"
 #include <atomic>
 #include <cerrno>
 #include <fstream>
+#include <iterator>
 #include <set>
 #include <stdexcept>
 #include "json/json.hpp"
@@ -24,8 +26,8 @@ const char* filter_name(Filter2D value){switch(value){case Filter2D::Original:re
 const char* refresh_name(RenderRefresh a){switch(a){case RenderRefresh::Original:return "Original";case RenderRefresh::Hz60:return "60";case RenderRefresh::Hz120:return "120";}fail("Invalid refresh rate");}
 std::filesystem::path checked_folder(const std::filesystem::path& input){
  auto folder=std::filesystem::absolute(input).lexically_normal();
- std::filesystem::path part;
- for(const auto& component:folder){part/=component;auto status=std::filesystem::symlink_status(part);
+ auto part=volume_root(folder);
+ for(auto component=std::next(folder.begin(),std::distance(part.begin(),part.end()));component!=folder.end();++component){part/=*component;auto status=std::filesystem::symlink_status(part);
   if(std::filesystem::is_symlink(status))fail("Graphics data folder must not contain symlinks");
   if(!std::filesystem::is_directory(status))fail("Graphics data folder must exist");
  }

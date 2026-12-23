@@ -39,10 +39,17 @@ std::filesystem::path resolve_data_root(const std::filesystem::path& requested);
 void open_log(const std::filesystem::path& data);
 // Message boxes and the file picker: never in Big Picture or in command-line modes.
 bool dialogs_allowed();
+bool on_main_thread();
 void forbid_dialogs();
-// Log, show the message when dialogs are allowed, flush, and end the process without
-// running destructors under live guest threads. Callable from any thread.
+// Log the message, show it when dialogs are allowed, and end the process. Callable
+// from any thread. Only the main thread, which owns the window, attaches the message
+// to it; elsewhere the message has no parent and cannot wait on the main thread.
 [[noreturn]] void fatal(int code,std::string_view message);
-// The code of a fatal() already showing its message, otherwise ok.
+// End the process without running destructors under live guest threads. A settings
+// save in progress gets a limited time to finish first.
+[[noreturn]] void end_process(int code);
+// The runtime reported an error of its own, so the process must not report success.
+void note_runtime_error();
+// The code of a fatal() in progress, unexpected after a runtime error, otherwise ok.
 int pending_exit_code();
 }

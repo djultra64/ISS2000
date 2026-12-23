@@ -1,12 +1,12 @@
 // Original project work: djultra64.
 #include "runtime/launcher_env.hpp"
+#include "runtime/persistence_guard.hpp"
 #include "platform.hpp"
 #include "iss2000_version.h"
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
 #include <stdexcept>
 #include <system_error>
 #include <thread>
@@ -16,11 +16,20 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 namespace iss2000 {
 namespace {
 std::atomic<bool> dialogs_forbidden{false};
 std::atomic<int> fatal_code{exit_code::ok};
+std::atomic<bool> runtime_failed{false};
+// Initialized before main(), on the thread that later creates the window.
+const std::thread::id main_thread=std::this_thread::get_id();
 std::filesystem::path environment_path(const char* name){
 #ifdef _WIN32
     const std::string narrow(name);
@@ -107,8 +116,7 @@ std::filesystem::path resolve_data_root(const std::filesystem::path& requested){
     std::filesystem::create_directories(data);
     auto root=std::filesystem::canonical(data);
 #ifdef _WIN32
-    // A mapped network drive resolves to \\server\share, which the settings readers
-    // cannot walk one component at a time. Keep its drive letter.
+    // Keep the drive letter of a mapped network drive, not the \\server\share behind it.
     if(root.native().starts_with(L"\\\\"))root=std::filesystem::absolute(data).lexically_normal();
 #endif
     if(!std::filesystem::is_directory(root))throw std::runtime_error("The data path is not a folder: "+path_text(root));
@@ -122,40 +130,60 @@ void open_log(const std::filesystem::path& data){
     std::filesystem::remove(name(4),ignored);
     for(int run=3;run>=0;--run)std::filesystem::rename(name(run),name(run+1),ignored);
     const auto path=name(0);
-    // Try the file first: a failed reopen would close the standard streams.
-    if(!std::ofstream(path,std::ios::app)){
+#ifdef _WIN32
+    const int file=_wopen(path.c_str(),_O_WRONLY|_O_CREAT|_O_APPEND|_O_TEXT,_S_IREAD|_S_IWRITE);
+#else
+    const int file=::open(path.c_str(),O_WRONLY|O_CREAT|O_APPEND|O_CLOEXEC,0666);
+#endif
+    if(file<0){
         std::fprintf(stderr,"[Log] Cannot open %s; continuing without a log file\n",path_text(path).c_str());
         return;
     }
     flush_streams();
-    // Both streams append, so neither overwrites what the other wrote.
-    for(std::FILE* stream:{stdout,stderr}){
+    // Both streams share one open file and its position, so neither overwrites what the
+    // other wrote. A stream that cannot be redirected keeps its original target.
 #ifdef _WIN32
+    for(std::FILE* stream:{stdout,stderr}){
+        // A windowed program started without a console has no descriptor to replace.
+        if(_fileno(stream)<0&&!_wfreopen(L"NUL",L"w",stream))continue;
         // This runtime treats line buffering as full buffering.
-        if(_wfreopen(path.c_str(),L"a",stream))std::setvbuf(stream,nullptr,_IONBF,0);
-#else
-        if(std::freopen(path.c_str(),"a",stream))std::setvbuf(stream,nullptr,_IOLBF,BUFSIZ);
-#endif
+        if(_dup2(file,_fileno(stream))==0)std::setvbuf(stream,nullptr,_IONBF,0);
     }
+    _close(file);
+#else
+    if(::dup2(file,STDOUT_FILENO)>=0)std::setvbuf(stdout,nullptr,_IOLBF,BUFSIZ);
+    ::dup2(file,STDERR_FILENO); // Never buffered.
+    ::close(file);
+#endif
     const auto& environment=launcher_environment();
     std::fprintf(stderr,"[Log] ISS2000 " ISS2000_VERSION_STRING " | mode: %s%s | data root: %s\n",
         environment.launcher?"RecompLauncher ":"standalone ",environment.big_picture?"Big Picture":"desktop",path_text(data).c_str());
 }
+bool on_main_thread(){return std::this_thread::get_id()==main_thread;}
 bool dialogs_allowed(){return !dialogs_forbidden.load()&&!launcher_environment().big_picture;}
 void forbid_dialogs(){dialogs_forbidden.store(true);}
-int pending_exit_code(){return fatal_code.load();}
+void note_runtime_error(){runtime_failed.store(true);}
+int pending_exit_code(){
+    const int code=fatal_code.load();
+    return code?code:runtime_failed.load()?exit_code::unexpected:exit_code::ok;
+}
+void end_process(int code){
+    // Never unlocked, so no other save can start. The limit keeps a stuck disk from
+    // holding the process open.
+    (void)persistence_mutex.try_lock_for(std::chrono::seconds(10));
+    flush_streams();
+    std::_Exit(code);
+}
 void fatal(int code,std::string_view message){
     const auto text=utf8_text(message);
     std::fprintf(stderr,"[Fatal] %s\n",text.c_str());
     flush_streams();
     int first=exit_code::ok;
     if(!fatal_code.compare_exchange_strong(first,code)){
-        // Another thread is already showing its message. Leave time to read it.
-        std::this_thread::sleep_for(std::chrono::seconds(30));
-        std::_Exit(first);
+        // Another thread is already ending the process, perhaps after its message is read.
+        while(true)std::this_thread::sleep_for(std::chrono::hours(1));
     }
-    if(dialogs_allowed())SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"ISS2000: execution stopped",text.c_str(),platform::window());
-    flush_streams();
-    std::_Exit(code);
+    if(dialogs_allowed())SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"ISS2000: execution stopped",text.c_str(),on_main_thread()?platform::window():nullptr);
+    end_process(code);
 }
 }

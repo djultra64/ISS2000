@@ -1,5 +1,6 @@
 // Original project work: djultra64.
 #include "input_preferences.hpp"
+#include "persistence_guard.hpp"
 #include "json/json.hpp"
 #include <atomic>
 #include <fstream>
@@ -20,7 +21,7 @@ namespace iss2000 {
 namespace {
 using Json=nlohmann::json;
 constexpr size_t limit=16384;
-constexpr std::array<const char*,4> port_names{"p1","p2","p3","p4"};
+constexpr std::array<const char*,4> player_names{"p1","p2","p3","p4"};
 const char* family_name(platform::Family family){
     switch(family){case platform::Family::Automatic:return "auto";case platform::Family::Xbox:return "xbox";case platform::Family::PlayStation:return "playstation";case platform::Family::Nintendo:return "switch";default:throw std::invalid_argument("Invalid manual controller family");}
 }
@@ -94,43 +95,12 @@ Json serialize_port(const platform::PortPreferences& port){
     return {{"manualFamily",family_name(port.manual_family)},{"buttons",buttons},{"vibration",port.vibration},
         {"footballScheme",scheme_name(port.football_scheme)},{"freeFootballBindings",football}};
 }
-InputPreferences parse_preferences(std::string_view text,bool& legacy){
-    if(text.size()>limit)throw std::runtime_error("Input preferences exceed size limit");
-    std::vector<std::set<std::string>> keys;
-    auto json=Json::parse(text.begin(),text.end(),[&](int,Json::parse_event_t event,Json& value){
-        if(event==Json::parse_event_t::object_start)keys.emplace_back();
-        if(event==Json::parse_event_t::key&&!keys.back().insert(value.get<std::string>()).second)throw std::runtime_error("Duplicate input preferences key");
-        if(event==Json::parse_event_t::object_end)keys.pop_back();
-        return true;
-    });
-    if(!json.is_object()||!json.contains("schemaVersion")||!json["schemaVersion"].is_number_integer()||
-       (json["schemaVersion"]!=1&&json["schemaVersion"]!=2)||json.size()!=1+unsigned(json.contains("ports")))throw std::runtime_error("Invalid input preferences schema");
-    InputPreferences preferences;
-    legacy=json.contains("ports")&&json["ports"].is_array();
-    if(!json.contains("ports"))return preferences;
-    const auto& ports=json["ports"];
-    if(legacy){
-        if(json["schemaVersion"]!=1||ports.size()!=4)throw std::runtime_error("Invalid input preferences schema");
-    }else{
-        if(!ports.is_object())throw std::runtime_error("Invalid input preferences schema");
-        // Complete only object-shaped ports before applying the strict field checks below.
-        Json complete=Json::array();unsigned seen=0;
-        for(unsigned i=0;i<port_names.size();++i){
-            auto port=serialize_port(preferences.ports[i]);
-            if(ports.contains(port_names[i])){
-                const auto& fields=ports[port_names[i]];
-                if(!fields.is_object())throw std::runtime_error("Invalid controller preferences");
-                port.update(fields);++seen;
-            }
-            complete.push_back(std::move(port));
-        }
-        if(seen!=ports.size())throw std::runtime_error("Invalid input preferences ports");
-        json["ports"]=std::move(complete);
-    }
+// Four complete ports. Fields a legacy port may omit keep the values already in preferences.
+void parse_ports(const Json& ports,bool legacy,InputPreferences& preferences){
     // Preserve v1 comparisons. Use an unsigned upper bound in v2 so large unsigned JSON values cannot wrap to -1.
     const Json button_limit=legacy?Json(SDL_CONTROLLER_BUTTON_MAX):Json(unsigned(SDL_CONTROLLER_BUTTON_MAX));
     for(unsigned i=0;i<4;++i){
-        const auto& port=json["ports"][i];
+        const auto& port=ports[i];
         if(!port.is_object()||!port.contains("manualFamily")||!port["manualFamily"].is_string()||!port.contains("buttons")||!port["buttons"].is_array()||port["buttons"].size()!=size_t(platform::Action::Count))throw std::runtime_error("Invalid controller preferences");
         const bool football=port.contains("footballScheme");
         if(football!=port.contains("freeFootballBindings")||
@@ -159,6 +129,44 @@ InputPreferences parse_preferences(std::string_view text,bool& legacy){
         }
     }
     validate(preferences);
+}
+InputPreferences parse_preferences(std::string_view text,bool& legacy){
+    if(text.size()>limit)throw std::runtime_error("Input preferences exceed size limit");
+    std::vector<std::set<std::string>> keys;
+    auto json=Json::parse(text.begin(),text.end(),[&](int,Json::parse_event_t event,Json& value){
+        if(event==Json::parse_event_t::object_start)keys.emplace_back();
+        if(event==Json::parse_event_t::key&&!keys.back().insert(value.get<std::string>()).second)throw std::runtime_error("Duplicate input preferences key");
+        if(event==Json::parse_event_t::object_end)keys.pop_back();
+        return true;
+    });
+    if(!json.is_object()||!json.contains("schemaVersion")||!json["schemaVersion"].is_number_integer()||
+       (json["schemaVersion"]!=1&&json["schemaVersion"]!=2)||
+       json.size()!=1+unsigned(json.contains("ports"))+unsigned(json.contains("players")))throw std::runtime_error("Invalid input preferences schema");
+    InputPreferences preferences;
+    // The ports array marks a v1 file. Its version number does not: the launcher can
+    // edit the file, and add players, before the game has migrated it.
+    legacy=json.contains("ports");
+    if(legacy){
+        const auto& ports=json["ports"];
+        if(!ports.is_array()||ports.size()!=4)throw std::runtime_error("Invalid input preferences schema");
+        parse_ports(ports,true,preferences);
+    }
+    if(!json.contains("players"))return preferences;
+    const auto& players=json["players"];
+    if(!players.is_object())throw std::runtime_error("Invalid input preferences schema");
+    // Complete only object-shaped players before applying the strict field checks.
+    Json complete=Json::array();unsigned seen=0;
+    for(unsigned i=0;i<player_names.size();++i){
+        auto port=serialize_port(preferences.ports[i]);
+        if(players.contains(player_names[i])){
+            const auto& fields=players[player_names[i]];
+            if(!fields.is_object())throw std::runtime_error("Invalid controller preferences");
+            port.update(fields);++seen;
+        }
+        complete.push_back(std::move(port));
+    }
+    if(seen!=players.size())throw std::runtime_error("Invalid input preferences players");
+    parse_ports(complete,false,preferences);
     return preferences;
 }
 InputPreferences read_preferences(const std::filesystem::path& data,bool for_save){
@@ -185,13 +193,14 @@ InputPreferences read_preferences(const std::filesystem::path& data,bool for_sav
 InputPreferences default_input_preferences(){return {};}
 InputPreferences parse_input_preferences(std::string_view text){bool legacy=false;return parse_preferences(text,legacy);}
 std::string serialize_input_preferences(const InputPreferences& preferences){
-    validate(preferences);Json json{{"schemaVersion",2},{"ports",Json::object()}};
-    for(unsigned i=0;i<port_names.size();++i)json["ports"][port_names[i]]=serialize_port(preferences.ports[i]);
+    validate(preferences);Json json{{"schemaVersion",2},{"players",Json::object()}};
+    for(unsigned i=0;i<player_names.size();++i)json["players"][player_names[i]]=serialize_port(preferences.ports[i]);
     return json.dump(2)+"\n";
 }
 InputPreferences load_input_preferences(const std::filesystem::path& data){return read_preferences(data,false);}
 void prepare_input_preferences_save(const std::filesystem::path& data){(void)read_preferences(data,true);}
 void save_input_preferences(const std::filesystem::path& data,const InputPreferences& preferences){
+    std::lock_guard guard(persistence_mutex);
     auto text=serialize_input_preferences(preferences);prepare_input_preferences_save(data);
     publish(data/"input-preferences.json",text);
 }

@@ -43,6 +43,8 @@ bool fullscreen_error_reported=false;
 // Big Picture starts in fullscreen for this session only. The override stays here,
 // so PC Settings can never save it as the player's choice.
 bool session_fullscreen=false;
+bool quit_requested=false; // Main thread only.
+std::atomic<bool> guest_started{false};
 SDL_AudioDeviceID audio_device{};
 bool audio_output_started{};
 constexpr uint32_t audio_output_prefill_bytes=4096*2*sizeof(int16_t);
@@ -99,18 +101,21 @@ void stop_motors() {
 // guest threads without a time limit, so a stuck one must not keep the process alive.
 void request_quit() {
     stop_motors();
-    static bool watched=false;
-    if(!watched){
-        watched=true;
+    if(!quit_requested){
+        quit_requested=true;
         try{
             std::thread([]{
                 std::this_thread::sleep_for(std::chrono::seconds(5));
-                std::fprintf(stderr,"[Quit] forced exit after shutdown timeout\n");std::fflush(stdout);std::fflush(stderr);
-                std::_Exit(pending_exit_code());
+                std::fprintf(stderr,"[Quit] forced exit after shutdown timeout\n");
+                end_process(pending_exit_code());
             }).detach();
         }catch(const std::system_error& error){std::fprintf(stderr,"[Quit] No shutdown time limit: %s\n",error.what());}
     }
-    ultramodern::quit();
+}
+// The runtime's quit clears the selected game, which its game thread still reads
+// until the guest entry point runs. Closing the window earlier waits for that.
+void finish_quit() {
+    if(guest_started.load()||!ultramodern::is_game_started())ultramodern::quit();
 }
 void add_controllers() {
     // The opt-in app-only fixture occupies P1 for deterministic visible tests.
@@ -336,6 +341,8 @@ void update(void*) {
     lock.unlock();
     if(fullscreen_toggles&1u)toggle_fullscreen();
     for(unsigned i=0;i<connected.size();++i)set_pak_port_connected(i,connected[i]);
+    // A menu command could start a settings save that the shutdown limit interrupts.
+    if(quit_requested){finish_quit();return;}
     if(menu_frame.active&&menu_result.deliver&&controls_active){
         controls_menu.update(menu_result.command,menu_result.held,menu_result.keyboard_navigation?Family::Keyboard:menu_family,
             [](unsigned selected,const PortPreferences& draft){
@@ -354,7 +361,9 @@ void update(void*) {
                 }
                 save_game_preferences(recomp::get_config_path(),draft.graphics,preferences);
                 apply_input_preferences(preferences);
-                set_render_settings(draft.graphics);session_fullscreen=false;return true;
+                // Other settings leave Big Picture's fullscreen alone.
+                if(draft.graphics.fullscreen!=render_settings().fullscreen)session_fullscreen=false;
+                set_render_settings(draft.graphics);return true;
             },
             [](unsigned selected){const auto preferences=port_preferences();return game_controls_menu().open(selected,preferences.at(selected));});
     }
@@ -494,6 +503,7 @@ void initialize() {
     SDL_ShowWindow(game_window); SDL_RaiseWindow(game_window);
 }
 SDL_Window* window(){return game_window;}
+void notify_guest_started(){guest_started.store(true);}
 ultramodern::renderer::WindowHandle render_window(){
     if(!game_window)throw std::runtime_error("Game window is not initialized");
 #ifdef _WIN32

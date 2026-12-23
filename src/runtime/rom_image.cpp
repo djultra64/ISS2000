@@ -1,6 +1,7 @@
 // Original project work: djultra64. ZIP decoding uses the upstream miniz library.
 #include "rom_image.hpp"
 #include "game_revision.hpp"
+#include "volume_root.hpp"
 
 #include <algorithm>
 #include <array>
@@ -101,7 +102,8 @@ std::vector<std::uint8_t> read_zip(std::span<const std::uint8_t> bytes) {
 }
 
 void check_destination(const std::filesystem::path& destination, bool require_missing=true) {
-    for (auto path = destination; !path.empty();) {
+    const auto root = volume_root(destination);
+    for (auto path = destination; !path.empty() && path != root;) {
         std::error_code error;
         const auto status = std::filesystem::symlink_status(path, error);
         if (error && error != std::errc::no_such_file_or_directory)
@@ -213,11 +215,22 @@ std::filesystem::path preserve_invalid(const std::filesystem::path& source) {
     }
 }
 
-std::filesystem::path temporary_path(const std::filesystem::path& parent) {
+// Temporary names carry the destination's file name, because each destination has a
+// lock of its own: cleaning up after one import must not match another's file.
+std::filesystem::path temporary_prefix(const std::filesystem::path& destination) {
+    std::filesystem::path name(".");
+    name += destination.filename();
+    name += ".import-";
+    return name;
+}
+
+std::filesystem::path temporary_path(const std::filesystem::path& destination) {
     static std::atomic<std::uint64_t> sequence{0};
     std::random_device random;
-    return parent / (".iss2000-import-" + std::to_string(random()) + "-" +
-                     std::to_string(random()) + "-" + std::to_string(sequence++) + ".tmp");
+    auto name = temporary_prefix(destination);
+    name += std::to_string(random()) + "-" + std::to_string(random()) + "-" +
+            std::to_string(sequence++) + ".tmp";
+    return destination.parent_path() / name;
 }
 
 // Fixed SHA-256 round constants and initial values follow the published
@@ -295,13 +308,28 @@ std::string sha256_hex(std::span<const std::uint8_t> bytes) {
     return result;
 }
 
+bool is_temporary_import(const std::filesystem::path& file, const std::filesystem::path& destination) {
+    auto name = file.filename().native();
+    const auto prefix = temporary_prefix(destination).native();
+    if (!name.starts_with(prefix)) return false;
+    name.erase(0, prefix.size());
+    // Exactly the numbers temporary_path() writes: random-random-sequence.tmp
+    for (const char separator : {'-', '-', '.'}) {
+        std::size_t digits = 0;
+        while (digits < name.size() && name[digits] >= '0' && name[digits] <= '9') ++digits;
+        if (!digits || digits == name.size() || name[digits] != separator) return false;
+        name.erase(0, digits + 1);
+    }
+    return std::filesystem::path(name) == std::filesystem::path("tmp");
+}
+
 void write_bytes_exclusive(const std::filesystem::path& target,
                            std::span<const std::uint8_t> bytes) {
     if (target.empty() || target.filename().empty()) fail("ROM destination must name a file");
     const auto destination=std::filesystem::absolute(target).lexically_normal();
     check_destination(destination);
     std::filesystem::create_directories(destination.parent_path());
-    const auto temporary=temporary_path(destination.parent_path());
+    const auto temporary=temporary_path(destination);
     bool created=false;
     try {
 #ifdef _WIN32

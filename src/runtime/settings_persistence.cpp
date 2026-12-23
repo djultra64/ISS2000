@@ -1,5 +1,6 @@
 // Original project work: djultra64.
 #include "runtime/settings_persistence.hpp"
+#include "runtime/persistence_guard.hpp"
 #include <array>
 #include <atomic>
 #include <exception>
@@ -40,6 +41,7 @@ void sync_folder(const std::filesystem::path& folder){
 void save_game_preferences(const std::filesystem::path& folder,
                            const GraphicsSettings& graphics,
                            const InputPreferences& preferences){
+ std::lock_guard guard(persistence_mutex);
  // Keep existing validation, including malformed data and symlink rejection,
  // before staging or changing either target.
  (void)load_graphics_settings(folder);

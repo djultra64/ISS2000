@@ -52,8 +52,8 @@ int main(int,char** argv){try{
  rejects([&]{apply_input_preferences(invalid);});require(platform::applies==1);
  for(const char* text:{"{}","{\"schemaVersion\":2,\"ports\":[]}","{\"schemaVersion\":1,\"schemaVersion\":1,\"ports\":[]}"})rejects([&]{parse_input_preferences(text);});
  std::string valid=serialize_input_preferences(p);
- auto bad=nlohmann::json::parse(valid);bad["ports"]["p1"]["buttons"][0]=-2;rejects([&]{parse_input_preferences(bad.dump());});
- bad=nlohmann::json::parse(valid);bad["ports"]["p1"]["manualFamily"]="keyboard";rejects([&]{parse_input_preferences(bad.dump());});
+ auto bad=nlohmann::json::parse(valid);bad["players"]["p1"]["buttons"][0]=-2;rejects([&]{parse_input_preferences(bad.dump());});
+ bad=nlohmann::json::parse(valid);bad["players"]["p1"]["manualFamily"]="keyboard";rejects([&]{parse_input_preferences(bad.dump());});
  auto path=folder/"input-preferences.json";{std::ofstream file(path);file<<"original malformed input prefs";}
  rejects([&]{save_input_preferences(folder,p);});std::ifstream file(path);std::string text((std::istreambuf_iterator<char>(file)),{});require(text=="original malformed input prefs");
  std::filesystem::remove(path);auto target=folder/"external.json";{std::ofstream out(target);out<<valid;}

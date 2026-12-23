@@ -41,6 +41,8 @@ namespace iss2000::platform {
  void apply_port_preferences(const std::array<PortPreferences,4>& value){live=value;}
 }
 GraphicsSettings live_graphics;
+bool session_fullscreen=false;
+GraphicsSettings render_settings(){return live_graphics;}
 void set_render_settings(const GraphicsSettings& value){live_graphics=value;}
 std::string bytes(const std::filesystem::path& p){std::ifstream in(p,std::ios::binary);return {(std::istreambuf_iterator<char>(in)),{}};}
 void require(bool v,const char* msg){if(!v)throw std::runtime_error(msg);}

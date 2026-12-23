@@ -74,18 +74,24 @@ public:
     }
 };
 // An import cut short leaves its temporary image behind. This is housekeeping: a
-// folder that cannot be written is reported by the import itself.
-void remove_leftover_imports(const std::filesystem::path& stored){
+// folder that cannot be written is reported by the import itself. The player's chosen
+// file is never removed, whatever its name.
+void remove_leftover_imports(const std::filesystem::path& stored,const std::filesystem::path& game){
     const ImportLock lock(stored);
     if(!lock.held())return;
     std::error_code error;
     std::vector<std::filesystem::path> leftovers;
     for(auto entry=std::filesystem::directory_iterator(stored.parent_path(),error);
             !error&&entry!=std::filesystem::directory_iterator();entry.increment(error)){
-        const auto name=path_text(entry->path().filename());
-        if(name.starts_with(".iss2000-import-")&&name.ends_with(".tmp"))leftovers.push_back(entry->path());
+        if(rom_detail::is_temporary_import(entry->path(),stored))leftovers.push_back(entry->path());
     }
-    for(const auto& path:leftovers)std::filesystem::remove(path,error);
+    for(const auto& path:leftovers){
+        if(!game.empty()){
+            std::error_code unknown;
+            if(std::filesystem::equivalent(path,game,unknown)||unknown)continue;
+        }
+        std::filesystem::remove(path,error);
+    }
 }
 // The game loads the stored file as raw bytes, so a valid ROM in another byte
 // order or in an archive still has to be imported.
@@ -141,7 +147,7 @@ int prepare_command(const std::filesystem::path& data_dir,const std::filesystem:
             print_line("The data folder can't be used: "+utf8_text(error.what()));return exit_code::data_write;
         }
         const auto stored=data/active_revision().storage_name;
-        remove_leftover_imports(stored);
+        remove_leftover_imports(stored,game);
         print_line("progress 0.1 Checking your ROM");
         std::vector<std::uint8_t> image;
         if(!game.empty()){

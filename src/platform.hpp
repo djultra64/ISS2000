@@ -101,6 +101,8 @@ SDL_Window* window();
 ultramodern::renderer::WindowHandle render_window();
 void shutdown();
 void set_rdram(uint8_t* rdram);
+// Called as the guest entry point starts; until then a quit request waits.
+void notify_guest_started();
 RspUcodeFunc* rsp_microcode(const OSTask* task);
 ultramodern::renderer::callbacks_t renderer_callbacks();
 ultramodern::audio_callbacks_t audio_callbacks();

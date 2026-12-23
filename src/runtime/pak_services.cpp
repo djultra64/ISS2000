@@ -150,7 +150,8 @@ void plug_service(uint8_t* rdram,recomp_context* ctx){
 void configure_paks(const std::filesystem::path& directory,bool automatic){
     std::lock_guard guard(store_mutex);
     if(store)throw std::runtime_error("Controller Pak storage is already initialized");
-    auto path=directory/"controller-paks.json";auto choices=load_choices(path);
+    auto path=directory/"controller-paks.json";Choices choices{};
+    try{choices=load_choices(path);}catch(const std::exception& error){throw PakSettingsError(error.what());}
     if(automatic)choices.fill(PakAccessory::Controller);
     auto candidate=std::make_unique<ControllerPakStore>(directory);
     for(unsigned n=0;n<4;++n)candidate->set_accessory(n,choices[n]);
