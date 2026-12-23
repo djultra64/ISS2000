@@ -66,6 +66,8 @@ PalHudGroup sprite_group(unsigned id){
         return PalHudGroup::RightPlayer;
     default:
         if(id>=30 && id<=35)return PalHudGroup::Score;
+        // Substitution-request arrows drawn beneath the score panel.
+        if(id==53 || id==54)return PalHudGroup::Score;
         if(id>=36 && id<=43)return PalHudGroup::Clock;
         return PalHudGroup::None;
     }
@@ -88,6 +90,7 @@ bool descriptor(unsigned id,uint32_t p){
     case 43:return p==0x80076F28 || match_asset;
     case 26:case 29:case 36:
         return match_asset;
+    case 53:case 54:return p==0x80259A98;
     default:return false;
     }
 }
@@ -125,6 +128,18 @@ PalHudPlacement pal_hud_placement(std::span<const uint8_t> r,bool wide,PalHudDra
        word(r,a+0x28)!=0x3f800000 || word(r,a+0x2c)!=0x3f800000)return {};
     const auto segments=word(r,a+0x30);
     const auto image=word(r,a+0x14);
+    if(id==53 || id==54){
+        // Original801DCB14 builds one 16x8 arrow per side from resources7F/80.
+        // Their single-record segments sit below the ordinary HUD range, so
+        // bind the exact palette, atlas cell and segment instead of widening it.
+        const uint32_t expected=id==53?0x8025AE54u:0x8025AE60u;
+        if(segments!=expected || word(r,a+0x34)!=0x8006D6F8 ||
+           word(r,image)!=0x00600020 || word(r,image+4)!=0x01040000 ||
+           word(r,image+8)!=0x80207C80 || word(r,segments)!=0x90100800 ||
+           word(r,segments+4)!=(id==53?0x0033001Au:0x0043001Au) ||
+           word(r,segments+8)!=0x0A000000)return {};
+        return placement(group,byte(r,0x8013B42A)==1);
+    }
     // Original801DBD88 changes these same clock objects in numeric mode.
     // ResourcesBA/BB use native panels, andBD/BE supply the period label.
     // Keep the exact variant/segment pairing; a nearby UI object is unrelated.
