@@ -43,7 +43,7 @@ void save_game_preferences(const std::filesystem::path& folder,
  // Keep existing validation, including malformed data and symlink rejection,
  // before staging or changing either target.
  (void)load_graphics_settings(folder);
- (void)load_input_preferences(folder);
+ prepare_input_preferences_save(folder);
  static std::atomic_uint64_t sequence{};
  std::filesystem::path stage;
  for(unsigned n=0;n<128;++n){

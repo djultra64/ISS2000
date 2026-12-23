@@ -6,6 +6,7 @@
 #include <random>
 #include <set>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 #ifdef _WIN32
 #define NOMINMAX
@@ -19,6 +20,7 @@ namespace iss2000 {
 namespace {
 using Json=nlohmann::json;
 constexpr size_t limit=16384;
+constexpr std::array<const char*,4> port_names{"p1","p2","p3","p4"};
 const char* family_name(platform::Family family){
     switch(family){case platform::Family::Automatic:return "auto";case platform::Family::Xbox:return "xbox";case platform::Family::PlayStation:return "playstation";case platform::Family::Nintendo:return "switch";default:throw std::invalid_argument("Invalid manual controller family");}
 }
@@ -56,7 +58,7 @@ void target(const std::filesystem::path& path){
     auto type=std::filesystem::symlink_status(path).type();
     if(type!=std::filesystem::file_type::not_found&&type!=std::filesystem::file_type::regular)throw std::runtime_error("Input preferences must be a regular file");
 }
-void publish(const std::filesystem::path& path,std::string_view text){
+void publish(const std::filesystem::path& path,std::string_view text,bool replace=true){
     static std::atomic_uint64_t sequence{};auto temporary=path;
     temporary+=".tmp-"+std::to_string(std::random_device{}())+"-"+std::to_string(sequence++);
 #ifdef _WIN32
@@ -64,7 +66,8 @@ void publish(const std::filesystem::path& path,std::string_view text){
     if(file==INVALID_HANDLE_VALUE)throw std::runtime_error("Cannot create input preferences temporary file");
     DWORD count{};bool okay=WriteFile(file,text.data(),DWORD(text.size()),&count,nullptr)&&count==text.size()&&FlushFileBuffers(file);CloseHandle(file);
     if(!okay){DeleteFileW(temporary.c_str());throw std::runtime_error("Cannot synchronize input preferences");}
-    if(!MoveFileExW(temporary.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){DeleteFileW(temporary.c_str());throw std::runtime_error("Cannot publish input preferences");}
+    DWORD flags=MOVEFILE_WRITE_THROUGH;if(replace)flags|=MOVEFILE_REPLACE_EXISTING;
+    if(!MoveFileExW(temporary.c_str(),path.c_str(),flags)){DeleteFileW(temporary.c_str());throw std::runtime_error("Cannot publish input preferences");}
 #else
     int file=open(temporary.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
     if(file<0)throw std::runtime_error("Cannot create input preferences temporary file");
@@ -76,16 +79,22 @@ void publish(const std::filesystem::path& path,std::string_view text){
     if(okay&&fsync(file))okay=false;
     if(close(file))okay=false;
     if(!okay){unlink(temporary.c_str());throw std::runtime_error("Cannot synchronize input preferences");}
-    if(rename(temporary.c_str(),path.c_str())){unlink(temporary.c_str());throw std::runtime_error("Cannot publish input preferences");}
+    if(replace?rename(temporary.c_str(),path.c_str()):link(temporary.c_str(),path.c_str())){unlink(temporary.c_str());throw std::runtime_error("Cannot publish input preferences");}
+    if(!replace&&unlink(temporary.c_str()))throw std::runtime_error("Cannot remove input preferences temporary file");
     int directory=open(path.parent_path().c_str(),O_RDONLY|O_DIRECTORY|O_CLOEXEC);
     if(directory<0)throw std::runtime_error("Cannot open input preferences directory for synchronization");
     bool synced=fsync(directory)==0;int closed=close(directory);
     if(!synced||closed)throw std::runtime_error("Cannot synchronize input preferences directory");
 #endif
 }
+Json serialize_port(const platform::PortPreferences& port){
+    Json buttons=Json::array(),football=Json::array();
+    for(auto button:port.bindings)buttons.push_back(int(button));
+    for(auto control:port.free_football_bindings)football.push_back(physical_name(control));
+    return {{"manualFamily",family_name(port.manual_family)},{"buttons",buttons},{"vibration",port.vibration},
+        {"footballScheme",scheme_name(port.football_scheme)},{"freeFootballBindings",football}};
 }
-InputPreferences default_input_preferences(){return {};}
-InputPreferences parse_input_preferences(std::string_view text){
+InputPreferences parse_preferences(std::string_view text,bool& legacy){
     if(text.size()>limit)throw std::runtime_error("Input preferences exceed size limit");
     std::vector<std::set<std::string>> keys;
     auto json=Json::parse(text.begin(),text.end(),[&](int,Json::parse_event_t event,Json& value){
@@ -94,8 +103,32 @@ InputPreferences parse_input_preferences(std::string_view text){
         if(event==Json::parse_event_t::object_end)keys.pop_back();
         return true;
     });
-    if(!json.is_object()||json.size()!=2||!json.contains("schemaVersion")||!json["schemaVersion"].is_number_integer()||json["schemaVersion"]!=1||!json.contains("ports")||!json["ports"].is_array()||json["ports"].size()!=4)throw std::runtime_error("Invalid input preferences schema");
+    if(!json.is_object()||!json.contains("schemaVersion")||!json["schemaVersion"].is_number_integer()||
+       (json["schemaVersion"]!=1&&json["schemaVersion"]!=2)||json.size()!=1+unsigned(json.contains("ports")))throw std::runtime_error("Invalid input preferences schema");
     InputPreferences preferences;
+    legacy=json.contains("ports")&&json["ports"].is_array();
+    if(!json.contains("ports"))return preferences;
+    const auto& ports=json["ports"];
+    if(legacy){
+        if(json["schemaVersion"]!=1||ports.size()!=4)throw std::runtime_error("Invalid input preferences schema");
+    }else{
+        if(!ports.is_object())throw std::runtime_error("Invalid input preferences schema");
+        // Complete only object-shaped ports before applying the strict field checks below.
+        Json complete=Json::array();unsigned seen=0;
+        for(unsigned i=0;i<port_names.size();++i){
+            auto port=serialize_port(preferences.ports[i]);
+            if(ports.contains(port_names[i])){
+                const auto& fields=ports[port_names[i]];
+                if(!fields.is_object())throw std::runtime_error("Invalid controller preferences");
+                port.update(fields);++seen;
+            }
+            complete.push_back(std::move(port));
+        }
+        if(seen!=ports.size())throw std::runtime_error("Invalid input preferences ports");
+        json["ports"]=std::move(complete);
+    }
+    // Preserve v1 comparisons. Use an unsigned upper bound in v2 so large unsigned JSON values cannot wrap to -1.
+    const Json button_limit=legacy?Json(SDL_CONTROLLER_BUTTON_MAX):Json(unsigned(SDL_CONTROLLER_BUTTON_MAX));
     for(unsigned i=0;i<4;++i){
         const auto& port=json["ports"][i];
         if(!port.is_object()||!port.contains("manualFamily")||!port["manualFamily"].is_string()||!port.contains("buttons")||!port["buttons"].is_array()||port["buttons"].size()!=size_t(platform::Action::Count))throw std::runtime_error("Invalid controller preferences");
@@ -121,33 +154,45 @@ InputPreferences parse_input_preferences(std::string_view text){
         else throw std::runtime_error("Unknown manual controller family");
         for(unsigned action=0;action<size_t(platform::Action::Count);++action){
             const auto& value=port["buttons"][action];
-            if(!value.is_number_integer()||value<-1||value>=SDL_CONTROLLER_BUTTON_MAX)throw std::runtime_error("Invalid controller button mapping");
+            if(!value.is_number_integer()||value<-1||value>=button_limit)throw std::runtime_error("Invalid controller button mapping");
             preferences.ports[i].bindings[action]=SDL_GameControllerButton(value.get<int>());
         }
     }
     validate(preferences);
     return preferences;
 }
-std::string serialize_input_preferences(const InputPreferences& preferences){
-    validate(preferences);Json json{{"schemaVersion",1},{"ports",Json::array()}};
-    for(const auto& port:preferences.ports){
-        Json buttons=Json::array(),football=Json::array();
-        for(auto button:port.bindings)buttons.push_back(int(button));
-        for(auto control:port.free_football_bindings)football.push_back(physical_name(control));
-        json["ports"].push_back({{"manualFamily",family_name(port.manual_family)},{"buttons",buttons},{"vibration",port.vibration},
-            {"footballScheme",scheme_name(port.football_scheme)},{"freeFootballBindings",football}});
-    }
-    return json.dump(2)+"\n";
-}
-InputPreferences load_input_preferences(const std::filesystem::path& data){
+InputPreferences read_preferences(const std::filesystem::path& data,bool for_save){
     auto path=data/"input-preferences.json";target(path);if(!std::filesystem::exists(path))return {};
     if(std::filesystem::file_size(path)>limit)throw std::runtime_error("Input preferences exceed size limit");
-    std::ifstream input(path,std::ios::binary);std::string text(limit+1,'\0');input.read(text.data(),text.size());
+    std::ifstream input(path,std::ios::binary);if(!input.is_open())throw std::runtime_error("Cannot open input preferences");
+    std::string text(limit+1,'\0');input.read(text.data(),text.size());
     if(input.bad())throw std::runtime_error("Cannot read input preferences");
-    text.resize(size_t(input.gcount()));return parse_input_preferences(text);
+    text.resize(size_t(input.gcount()));input.close();
+    bool legacy=false;auto preferences=parse_preferences(text,legacy);
+    if(legacy){
+        try{
+            auto backup=data/"input-preferences.v1.json";target(backup);
+            if(!std::filesystem::exists(backup))publish(backup,text,false);
+            if(!for_save)publish(path,serialize_input_preferences(preferences));
+        }catch(const std::exception&){
+            // Startup can use the parsed values. A save must never skip a failed backup.
+            if(for_save)throw;
+        }
+    }
+    return preferences;
 }
+}
+InputPreferences default_input_preferences(){return {};}
+InputPreferences parse_input_preferences(std::string_view text){bool legacy=false;return parse_preferences(text,legacy);}
+std::string serialize_input_preferences(const InputPreferences& preferences){
+    validate(preferences);Json json{{"schemaVersion",2},{"ports",Json::object()}};
+    for(unsigned i=0;i<port_names.size();++i)json["ports"][port_names[i]]=serialize_port(preferences.ports[i]);
+    return json.dump(2)+"\n";
+}
+InputPreferences load_input_preferences(const std::filesystem::path& data){return read_preferences(data,false);}
+void prepare_input_preferences_save(const std::filesystem::path& data){(void)read_preferences(data,true);}
 void save_input_preferences(const std::filesystem::path& data,const InputPreferences& preferences){
-    auto text=serialize_input_preferences(preferences);(void)load_input_preferences(data);
+    auto text=serialize_input_preferences(preferences);prepare_input_preferences_save(data);
     publish(data/"input-preferences.json",text);
 }
 InputPreferences capture_input_preferences(){return {platform::port_preferences()};}
