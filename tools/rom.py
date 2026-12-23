@@ -16,6 +16,7 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REVISION = 'iss2000-us-rev0'
 SUPPORTED_REVISIONS = ('iss2000-us-rev0', 'iss2000-pal-en-de-rev0')
+MAX_ARCHIVE_SIZE = 64 * 1024 * 1024
 MANIFEST = ROOT/'config/roms'/f'{DEFAULT_REVISION}.json'
 
 
@@ -110,6 +111,9 @@ def audit(data: bytes, manifest: dict | None = None) -> dict:
 
 def read_source(source: Path, expected_size: int) -> bytes:
     try:
+        size = source.stat().st_size
+        if size > MAX_ARCHIVE_SIZE:
+            raise RomError('ROM/ZIP input size exceeds the 64 MiB archive limit')
         if zipfile.is_zipfile(source):
             with zipfile.ZipFile(source) as archive:
                 members = [i for i in archive.infolist() if not i.is_dir() and
@@ -121,7 +125,7 @@ def read_source(source: Path, expected_size: int) -> bytes:
                     raise RomError('Archive member has unsupported decompressed size')
                 with archive.open(member) as stream:
                     return stream.read(expected_size+1)
-        if source.stat().st_size != expected_size:
+        if size != expected_size:
             raise RomError('Input has unsupported size')
         with source.open('rb') as stream:
             return stream.read(expected_size+1)
@@ -157,7 +161,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--revision', choices=SUPPORTED_REVISIONS, default=DEFAULT_REVISION)
+    parser.add_argument('--revision', choices=SUPPORTED_REVISIONS, default=DEFAULT_REVISION,
+                        help='Use iss2000-pal-en-de-rev0 for PAL English/German revision 0 (default: %(default)s)')
     args = parser.parse_args()
     try:
         expected = load_manifest(args.revision)

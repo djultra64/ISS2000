@@ -59,7 +59,7 @@ struct Log {
         const char* path=std::getenv("ISS2000_RENDER_EVIDENCE");
         if(!path || !*path)return;
         stream.open(path,std::ios::out|std::ios::trunc);
-        gpu=std::getenv("ISS2000_RENDER_EVIDENCE_GPU") && std::string_view(std::getenv("ISS2000_RENDER_EVIDENCE_GPU"))=="1";
+        if(const char* value=std::getenv("ISS2000_RENDER_EVIDENCE_GPU"))gpu=std::string_view(value)=="1";
         if(const char* region=std::getenv("ISS2000_RENDER_EVIDENCE_ROI")){small_region=std::string_view(region)=="256";radar_region=std::string_view(region)=="radar";}
         if(const char* value=std::getenv("ISS2000_RENDER_EVIDENCE_GPU_GATE"))gate=value;
         if(stream)stream<<"{\"event\":\"start\",\"schema\":1,\"gpu_readback_requested\":"<<(gpu?"true":"false")

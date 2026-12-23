@@ -17,7 +17,10 @@ def generate(data):
   if not p['fullName']or not p['source'].startswith('https://')or not p['rosterSources']or any(not u.startswith('https://')for u in p['rosterSources']):raise ValueError('Historical name evidence is required')
   if p['periodException']!=not_1999_2000(p['documentedYears']):raise ValueError('Period exception must match the evidence years')
   if p['teamId']>=100:
-   original=players[p['originTeamId']*22+p['originSlot']]
+   team,slot=p.get('originTeamId'),p.get('originSlot')
+   if type(team)is not int or not 0<=team<100:raise ValueError(f'players[{i}]: originTeamId must be an integer in [0,99]')
+   if type(slot)is not int or not 0<=slot<22:raise ValueError(f'players[{i}]: originSlot must be an integer in [0,21]')
+   original=players[team*22+slot]
    if(p['displayName'],p['fullName'],p['source'])!=(original['displayName'],original['fullName'],original['source']):raise ValueError('Special-team names must follow verified original provenance')
  for team in range(100):
   rows=players[team*22:(team+1)*22]

@@ -48,8 +48,8 @@ foreach(generated_file native_metadata.cpp native_bindings.cpp native_retained.c
     message(FATAL_ERROR "Native metadata source changed after verification: ${generated_file}")
   endif()
 endforeach()
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set(ISS2000_RENDER_PATCH_MANIFEST "${CMAKE_SOURCE_DIR}/config/recomp/${ISS2000_ROM_REVISION}/render-patches.json")
   set(ISS2000_RENDER_PATCH_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/pal-render-sources")
   execute_process(COMMAND "${Python3_EXECUTABLE}" -m tools.prepare_render_sources
@@ -68,7 +68,6 @@ if(ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
     list(APPEND ISS2000_CPU_SOURCES "${ISS2000_RENDER_PATCH_OUTPUT}/${filename}")
   endforeach()
 endif()
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
   set(ISS2000_RUNTIME_MANIFEST "${CMAKE_SOURCE_DIR}/config/recomp/${ISS2000_ROM_REVISION}/runtime-symbols.json")
 else()
@@ -99,6 +98,8 @@ target_include_directories(iss2000_original PRIVATE "${ISS2000_N64RECOMP_SOURCE}
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(iss2000_original PRIVATE -O1 -fexceptions -fno-strict-aliasing)
 endif()
+configure_file("${CMAKE_CURRENT_LIST_DIR}/iss2000_version.h.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated/iss2000_version.h" @ONLY)
 add_executable(iss2000
   src/game_main.cpp src/platform.cpp src/renderer.cpp src/runtime/native_game.cpp src/runtime/rom_image.cpp src/runtime/ntsc_match_clock.cpp src/runtime/debug_console.cpp src/runtime/graphics_settings.cpp src/runtime/input_preferences.cpp src/runtime/test_controller.cpp src/runtime/controller_pak.cpp src/runtime/pak_services.cpp src/runtime/prompt_textures.cpp src/runtime/prompt_text.cpp src/runtime/prompt_encoded.cpp src/runtime/prompt_title_model.cpp src/runtime/widescreen_culling.cpp src/runtime/transform_tracker.cpp src/runtime/transform_runtime.cpp src/runtime/graphics_task_bank.cpp src/runtime/rt64_transform_bridge.cpp
   tests/test_platform_prompts.cpp
@@ -107,6 +108,7 @@ add_executable(iss2000
 add_dependencies(iss2000 iss2000_verify_native_inputs)
 target_sources(iss2000 PRIVATE src/runtime/game_controls_menu.cpp src/runtime/game_settings_menu.cpp src/runtime/settings_persistence.cpp src/runtime/controller_schemes.cpp src/runtime/football_controller_editor.cpp src/runtime/pal_main_select.cpp src/runtime/pal_controller_screen.cpp src/runtime/pal_football_input.cpp src/runtime/pal_menu_audio.cpp src/runtime/menu_sprite_runtime.cpp src/runtime/pal_radar_interpolation.cpp src/runtime/menu_sprite_bridge.cpp src/runtime/menu_sprite_render.cpp src/runtime/menu_sprite_match.cpp src/runtime/pal_projected_shadow.cpp src/runtime/pal_shadow_vertices.cpp src/runtime/rt64_shadow_bridge.cpp src/runtime/pal_menu_avatar.cpp src/runtime/pal_team_saved_data.cpp src/runtime/prompt_sprite_draw.cpp src/runtime/render_target_lifetime.cpp)
 target_include_directories(iss2000 PRIVATE
+  "${CMAKE_CURRENT_BINARY_DIR}/generated"
   "${CMAKE_SOURCE_DIR}/src" "${ISS2000_N64RECOMP_SOURCE}/include"
   "${ISS2000_RUNTIME_SOURCE}/librecomp/include" "${ISS2000_RUNTIME_SOURCE}/ultramodern/include"
   "${ISS2000_RUNTIME_SOURCE}/thirdparty" "${ISS2000_RUNTIME_SOURCE}/thirdparty/concurrentqueue"
@@ -119,7 +121,10 @@ target_include_directories(iss2000 PRIVATE
   "${ISS2000_RT64_SOURCE}/src/contrib/hlslpp/include" "${ISS2000_RT64_SOURCE}/src/contrib"
   "${ISS2000_RT64_SOURCE}/src/contrib/nativefiledialog-extended/src/include")
 if(UNIX AND NOT APPLE)
-  target_include_directories(iss2000 SYSTEM PRIVATE "/home/linuxbrew/.linuxbrew/opt/xorgproto/include")
+  set(ISS2000_XORGPROTO_INCLUDE_DIR "/home/linuxbrew/.linuxbrew/opt/xorgproto/include" CACHE PATH "Optional Xorg protocol include directory")
+  if(IS_DIRECTORY "${ISS2000_XORGPROTO_INCLUDE_DIR}")
+    target_include_directories(iss2000 SYSTEM PRIVATE "${ISS2000_XORGPROTO_INCLUDE_DIR}")
+  endif()
   target_compile_definitions(iss2000 PRIVATE RT64_SDL_WINDOW_VULKAN PLUME_SDL_VULKAN_ENABLED)
 endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -140,7 +145,6 @@ else()
 endif()
 if(ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
   target_compile_definitions(iss2000 PRIVATE ISS2000_PAL_ENGLISH)
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set(ISS2000_PAL_TIMING "${CMAKE_CURRENT_BINARY_DIR}/pal-runtime-timing-v4")
   execute_process(COMMAND "${Python3_EXECUTABLE}" -m tools.prepare_runtime_timing
     --source "${ISS2000_RUNTIME_SOURCE}/ultramodern/src/events.cpp"
@@ -439,10 +443,8 @@ if(ISS2000_ENABLE_RENDER_EVIDENCE AND NOT ISS2000_ROM_REVISION STREQUAL "iss2000
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" VERBATIM)
   add_dependencies(iss2000 iss2000_verify_render_evidence)
   set(ISS2000_RENDER_EVIDENCE_SOURCES
-    "${ISS2000_RENDER_EVIDENCE_OUTPUT}/rt64_present_queue.cpp")
-  if(NOT ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
-    list(APPEND ISS2000_RENDER_EVIDENCE_SOURCES "${ISS2000_RENDER_EVIDENCE_OUTPUT}/rt64_workload_queue.cpp")
-  endif()
+    "${ISS2000_RENDER_EVIDENCE_OUTPUT}/rt64_present_queue.cpp"
+    "${ISS2000_RENDER_EVIDENCE_OUTPUT}/rt64_workload_queue.cpp")
   target_sources(iss2000 PRIVATE ${ISS2000_RENDER_EVIDENCE_SOURCES})
   set_source_files_properties(${ISS2000_RENDER_EVIDENCE_SOURCES}
     PROPERTIES COMPILE_DEFINITIONS "HLSL_CPU;FFX_GCC")
@@ -466,7 +468,8 @@ if(WIN32)
     ole32 shell32 uuid user32 "${ISS2000_DXC_IMPORT}")
 endif()
 if(UNIX AND NOT APPLE)
-  find_library(ISS2000_DBUS_LIBRARY NAMES dbus-1 HINTS /home/linuxbrew/.linuxbrew/lib REQUIRED)
+  set(ISS2000_DBUS_LIBRARY_HINT "/home/linuxbrew/.linuxbrew/lib" CACHE PATH "Optional D-Bus library search directory")
+  find_library(ISS2000_DBUS_LIBRARY NAMES dbus-1 HINTS "${ISS2000_DBUS_LIBRARY_HINT}" REQUIRED)
   target_link_libraries(iss2000 PRIVATE "${ISS2000_DBUS_LIBRARY}")
 endif()
 set_source_files_properties(src/renderer.cpp src/runtime/rt64_transform_bridge.cpp src/runtime/menu_sprite_bridge.cpp src/runtime/menu_sprite_render.cpp src/runtime/rt64_shadow_bridge.cpp PROPERTIES COMPILE_DEFINITIONS "HLSL_CPU;FFX_GCC")

@@ -38,8 +38,11 @@ Choices load_choices(const std::filesystem::path& path){
     regular(path);
     if(!std::filesystem::exists(path))return {PakAccessory::Controller,PakAccessory::None,PakAccessory::None,PakAccessory::None};
     if(std::filesystem::file_size(path)>4096)throw std::runtime_error("Controller Pak settings exceed size limit; original preserved");
-    std::ifstream input(path,std::ios::binary);std::string text(4097,'\0');input.read(text.data(),text.size());
+    std::ifstream input(path,std::ios::binary);
+    if(!input)throw std::runtime_error("Cannot open Controller Pak settings");
+    std::string text(4097,'\0');input.read(text.data(),text.size());
     if(input.bad())throw std::runtime_error("Cannot read Controller Pak settings");
+    if(input.gcount()>4096)throw std::runtime_error("Controller Pak settings exceed size limit; original preserved");
     text.resize(size_t(input.gcount()));std::set<std::string> keys;
     auto json=nlohmann::json::parse(text,[&](int,nlohmann::json::parse_event_t event,nlohmann::json& value){
         if(event==nlohmann::json::parse_event_t::key&&!keys.insert(value.get<std::string>()).second)throw std::runtime_error("Duplicate Controller Pak setting");
