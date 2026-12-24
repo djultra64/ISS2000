@@ -1,13 +1,19 @@
 # Portable Linux and Windows folders
 
-All development inputs and final portable folders stay inside the canonical
-`/home/user/Documents/ChatGPT/ISS2000` project. Native binaries, private game
-material and captures remain under ignored `.local/` during development.
+All development inputs and final portable folders stay inside the project
+folder. Native binaries, private game material and captures remain under ignored `.local/` during development.
 Packaging is separate from game verification: a copied executable does not prove
 an authentic title screen, controllable match, audio, saves or enhanced rendering.
 
+The sections up to "Evidence and remaining verification", and "Build metadata and
+guarded production preparation", describe the current packager. The other sections
+are checkpoints from earlier versions, kept as a record; where they differ, the
+current sections apply.
+
 `tools.package_portable` copies only the executable, each explicitly supplied
-shared library, and explicitly named UTF-8 text notices. It does not scan source folders or discover transitive libraries.
+shared library, explicitly named UTF-8 text notices, and `recomplauncher.json`.
+An AppDir layout also gets the three fixed files in `packaging/`. The packager does
+not scan source folders or discover transitive libraries.
 It never gathers ROMs, assets, generated source, previous saves or research
 captures. Select required redistributable dependencies explicitly; do not copy
 the operating system's C library or graphics-driver installation into a package.
@@ -17,9 +23,22 @@ Keep applicable dependency license notices with any eventual distribution.
 
 Linux places the executable beside `launch.sh`, dependencies under `lib/`, and
 creates empty `data/` and `screenshots/` directories. The launcher derives its
-own absolute folder, changes into that folder, prepends its `lib/` to
-`LD_LIBRARY_PATH`, and preserves arguments verbatim. Spaces in installation
-paths and executable names are supported.
+own absolute folder, prepends its `lib/` to `LD_LIBRARY_PATH`, and passes
+arguments on verbatim. It does not change directory or redirect output, so
+relative paths, setup progress and exit codes reach the caller unchanged. Spaces
+in installation paths and executable names are supported.
+
+`recomplauncher.json` goes at the top of every PAL package, where
+[RecompLauncher](https://recomplauncher.com) looks for it. The repository copy is
+used by default. `--launcher-manifest PATH` selects another one, which must be
+UTF-8 JSON with `"format": 1` and no larger than 1 MiB. US-revision packages get no
+manifest unless one is given, because the repository copy asks for the PAL ROM.
+
+`--appdir` lays out a Linux AppDir for an AppImage tool instead of a portable
+folder. The executable is `usr/bin/iss2000`, libraries go under `usr/lib/`, and
+`AppRun`, `iss2000.desktop`, `iss2000.png`, `recomplauncher.json` and
+`build-info.json` are at the top. An AppDir has no `data/`, `screenshots/`,
+`launch.sh` or `README.txt`. The packager does not create the AppImage itself.
 
 Optional `--notice SOURCE=DESTINATION_FILENAME` arguments copy exact notice bytes
 into `licenses/`. The Python API accepts `notices=[(source, destination_name)]`.
@@ -33,10 +52,11 @@ Windows places the `.exe` and explicitly supplied `.dll` files together at the
 folder root, with the same empty data and screenshots directories. Creating a
 Windows layout neither builds nor runs Windows software.
 
-The application contract is a first-run ROM picker, followed by settings and
-saves under `data/` beside the executable. The application must derive this base
-from its executable location rather than the caller's current directory. The
-packager creates that layout; it cannot add those behaviors to an arbitrary
+The application contract is a first-run ROM picker, followed by settings, saves
+and logs in one data folder. The application uses `--data-dir`, then
+`RECOMPLAUNCHER_DATA`, then `ISS2000-data` next to the AppImage, then `data/`
+beside the executable. The defaults do not depend on the caller's current
+directory. The packager creates that layout; it cannot add those behaviors to an arbitrary
 input executable. Root `README.txt` describes the intended launch and data use.
 
 Input dependency symlinks are resolved and copied as regular files under the
@@ -49,7 +69,7 @@ symlinked output paths are refused.
 
 ## Creating a folder after runtime verification
 
-From the canonical project folder, create the package parent once:
+From the project folder, create the package parent once:
 
 ```sh
 mkdir -p .local/portable
@@ -63,6 +83,7 @@ python3 -m tools.package_portable \
   --platform linux \
   --executable /absolute/path/to/iss2000 \
   --library /absolute/path/to/libSDL2-2.0.so.0 \
+  --version 0.8.0 \
   --output .local/portable/linux
 ```
 
@@ -70,18 +91,42 @@ Repeat `--library` for additional reviewed dependencies, or omit it when none
 are required. Output must be fresh, disjoint from every input, and have an
 existing parent. Do not package the entry diagnostic as a playable game.
 
-Windows compilation, packaging and actual testing belong to the final Windows
-stage, after the Linux runtime works. Do not power on or use the Windows build
-machine prematurely. The later packaging command has the same explicit-input
-contract:
+`--version` records the version in `build-info.json`. For a release, also pass
+`--release --build-dir BUILD`; the checks are described under
+[Build metadata](#build-metadata-and-guarded-production-preparation). Add
+`--appdir` and a different output folder to prepare the AppImage input.
+
+Windows compilation, packaging and testing are the final stage, after the Linux
+build works. The packaging command has the same explicit-input contract:
 
 ```sh
 python3 -m tools.package_portable \
   --platform windows \
-  --executable /absolute/path/to/ISS2000.exe \
+  --executable /absolute/path/to/iss2000.exe \
   --library /absolute/path/to/SDL2.dll \
+  --version 0.8.0 \
   --output .local/portable/windows
 ```
+
+## Release packages for 0.8.0
+
+| Asset | Contents |
+| --- | --- |
+| `ISS2000-v0.8.0-Linux-x64.AppImage` | AppImage made from the `--appdir` layout |
+| `ISS2000-v0.8.0-Linux-x64.tar.gz` | Linux portable folder |
+| `ISS2000-v0.8.0-Windows-x64.zip` | Windows portable folder; the release page lists whether it is available |
+| `SHA256SUMS` | Checksums of the published packages |
+
+The Linux packages bundle SDL2 only. They use the C and C++ runtime libraries, the
+D-Bus library and the graphics driver of the system they run on. The C++ runtime is
+deliberately not bundled: a graphics driver built against a newer `libstdc++` fails
+to load when the process already holds an older bundled copy, and the game then
+finds no Vulkan device. The build targets glibc 2.35 and GLIBCXX 3.4.30; see
+[Linux release build](building.md#linux-release-build).
+
+The executable has the RPATH `$ORIGIN/lib:$ORIGIN/../lib`, which covers `lib/` in the
+portable folder and `usr/lib/` in the AppDir. `launch.sh` and `AppRun` also put that
+folder first in `LD_LIBRARY_PATH`.
 
 ## Evidence and remaining verification
 
@@ -100,7 +145,7 @@ requested Linux and eventual Windows environments. No playable portable package
 or actual Windows validation is established by the packaging tests.
 
 
-## Current Linux dependency inventory
+## Earlier Linux dependency inventory (before 0.8.0)
 
 The historical `.local/packaging-inventory.json` records the initial inventory.
 The current `.local/packaging-inventory-final.json` checkpoint records explicit
@@ -219,13 +264,13 @@ DIRECT mode for Windows: a fresh runtime archive renames the upstream symbol in
 `--wrap=get_function` is excluded. The runtime bridge receipt and source hash are
 checked before application configuration. The Linux WRAP mode remains separate.
 Synthetic link tests verify the source-specific rename and reject mixed modes;
-they do not establish a successful Windows build. No Windows machine or Windows
-compiler was used for this preparation.
+they do not establish a successful Windows build. No Windows compiler was used
+for this preparation.
 
 ## Build metadata and guarded production preparation
 
-Every portable folder now includes `build-info.json` with schema1, selected ROM
-revision/digest/size/cartridge identity, English language, `djultra64` attribution,
+Every portable folder and AppDir includes `build-info.json` with schema1, selected
+ROM revision/digest/size/cartridge identity, English language, `djultra64` attribution,
 and SHA-256/size for each copied file. Its file keys are relative package paths;
 it contains no developer input paths. The copied executable, libraries, notices,
 README and Linux launcher are covered. The JSON does not hash itself. The default
@@ -235,9 +280,9 @@ revision is PAL; preserved US preparation requires explicit
 Ordinary layouts are labeled `development`, with unknown input-fixture status.
 `--release --build-dir BUILD` labels inputs `production-prepared` only after
 checking the matching CMake revision, explicit
-`ISS2000_ENABLE_INPUT_TESTING=OFF`, executable location within that build, and an
-executable timestamp at least as new as its CMake cache. Missing, stale, unrelated
-or fixture-enabled builds are rejected before output creation. This is a build
+`ISS2000_ENABLE_INPUT_TESTING=OFF` and `ISS2000_ENABLE_RENDER_EVIDENCE=OFF`,
+executable location within that build, and an executable timestamp at least as new as its CMake cache. Missing, stale, unrelated,
+fixture-enabled or evidence-enabled builds are rejected before output creation. This is a build
 configuration check, not an independent proof that arbitrary supplied binaries
 implement their cache settings. Runtime acceptance remains explicitly unclaimed
 by package metadata.
@@ -284,9 +329,9 @@ The previous Homebrew3-library inputs are retained as historical inventory, not
 selected production inputs. Their absolute RPATHs and D-Bus socket/machine-id
 prefixes are the reason they were replaced; no installed dependency was edited.
 
-## Exact next Linux commands
+## Linux commands prepared at that checkpoint
 
-From the canonical project root, the prepared script builds fresh runtime,
+From the project root, the prepared script builds fresh runtime,
 renderer and PAL executable directories with source-path mapping, no build RPATH,
 and input testing disabled. It deliberately refuses existing output directories:
 
@@ -316,9 +361,8 @@ verification work. Windows compilation remains a later separate action.
 
 Private scripts and authentic SDK inputs are prepared under
 `.local/windows-preparation-01`; its README records exact final commands and
-remaining SDK/toolchain inputs. Nothing in that preparation reserves or powers
-on the machine. Root must complete Linux acceptance and explicitly start the
-final Windows stage under the Windows machine workflow before executing them.
+remaining SDK/toolchain inputs. Linux acceptance comes first; the scripts are run
+only when the final Windows stage is explicitly started.
 
 The project now owns SDL main startup and obtains the Windows HWND and actual
 owning thread through SDL's versioned native-window interface. The Windows link

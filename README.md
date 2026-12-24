@@ -4,7 +4,7 @@
 
 A community native PC port of **International Superstar Soccer 2000** for Nintendo 64, using static recompilation with [N64Recomp](https://github.com/N64Recomp/N64Recomp), [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime), and [RT64](https://github.com/rt64/rt64).
 
-**Version 0.7.1 — Linux and Windows x86-64.** Download the portable packages from [Releases](https://github.com/djultra64/ISS2000/releases/tag/v0.7.1). This is an early development release; see the [0.7.1 release record](docs/releases/0.7.1.md) for tested scenarios and remaining issues.
+**Version 0.8.0 — Linux and Windows x86-64.** Download the packages from [Releases](https://github.com/djultra64/ISS2000/releases/tag/v0.8.0); that page lists which systems have a 0.8.0 package. This is an early development release; see the [0.8.0 release record](docs/releases/0.8.0.md) for what changed, what was checked and the remaining issues.
 
 Independent fan project. Not affiliated with, sponsored by, or endorsed by Konami or Nintendo.
 
@@ -23,17 +23,19 @@ Project direction, original port work, and playtesting: **djultra64**.
 - Keyboard and four controller ports, with prompts for the active Xbox, PlayStation, Nintendo Switch, or keyboard layout.
 - Original control types, an adapted eFootball-style Type 5, and a Free action layout in Edit Controller.
 - Portable settings and saves, fullscreen, per-player vibration, and an Exit Game confirmation.
+- Setup, settings and Big Picture support for [RecompLauncher](https://recomplauncher.com).
 - Shared translucent projected shadows for players, officials, and the ball.
 - Real historical player names in all 100 national teams and six combined teams, with [24 documented nearby-year exceptions](docs/research/pal-real-player-names.md).
 
 ## Requirements
 
 - A legally obtained, user-supplied **Europe (English/German), revision 0** ROM. The game runs in English. Other regional revisions are not interchangeable with this build.
-- An x86-64 Linux or Windows system with a Vulkan-capable GPU and current graphics drivers.
-- The prepared Linux build requires GLIBC 2.38 and GLIBCXX 3.4.32 or newer; selected SDL and D-Bus libraries are bundled.
+- An x86-64 Linux or Windows 10/11 system whose CPU supports SSE4.1.
+- A graphics card and current driver with Vulkan 1.2.
+- On Linux, glibc 2.35 or newer (the version in Ubuntu 22.04) with its C++ runtime library (`libstdc++` from GCC 12 or newer), and the system D-Bus library (`libdbus-1.so.3`). SDL2 is bundled.
 - For 120 fps presentation, suitable hardware and display settings. A selected frame limit is not a performance guarantee.
 
-The supported canonical big-endian ROM has SHA-256:
+The ROM can be a `.z64`, `.v64` or `.n64` file, or a ZIP containing exactly one of them. Other releases, such as the USA ROM, are refused. In big-endian (`.z64`) byte order, the supported ROM has SHA-256:
 
 ```
 6ce6739b8ead149857c9442178a1ecd9b7f6d15b93a582c7208ca85d493817bf
@@ -41,16 +43,52 @@ The supported canonical big-endian ROM has SHA-256:
 
 ## Download and play
 
-1. Download the package for your operating system from [Releases](https://github.com/djultra64/ISS2000/releases).
-2. Extract the complete folder to a writable location.
-3. On Linux, run `launch.sh`. On Windows, run `iss2000.exe`.
-4. At first launch, choose your own supported ROM. Keep the imported ROM private.
+1. Download the package for your operating system from [Releases](https://github.com/djultra64/ISS2000/releases). `SHA256SUMS` lists the checksums.
+2. Start the game:
+   - **Linux AppImage** (`ISS2000-v0.8.0-Linux-x64.AppImage`): put it in a writable folder, make it executable and run it.
+   - **Linux archive** (`ISS2000-v0.8.0-Linux-x64.tar.gz`): extract the complete folder to a writable location and run `launch.sh`.
+   - **Windows** (`ISS2000-v0.8.0-Windows-x64.zip`, when the release page lists it): extract the complete folder to a writable location and run `iss2000.exe`.
+3. At first launch, choose your own supported ROM. Keep the imported ROM private.
 
-Configuration, imported private data, and saves remain beside the executable in `data/`. Back up that folder before changing versions. Release packages contain no ROM or pre-existing save data.
+Release packages contain no ROM or pre-existing save data.
+
+### RecompLauncher
+
+Every package includes a `recomplauncher.json` file, so [RecompLauncher](https://recomplauncher.com) can import your ROM, change display and controller settings, and start the game. Its setup asks for a `.z64`, `.n64` or `.v64` file; extract a zipped ROM first. In Big Picture mode the game starts in fullscreen for that session, without changing your saved window setting, and never opens a dialog.
+
+### Settings, saves and logs
+
+Settings, the imported ROM, saves and logs share one data folder. The game uses the first of these that applies:
+
+1. The folder given with `--data-dir`.
+2. The folder set by RecompLauncher (`RECOMPLAUNCHER_DATA`).
+3. For the AppImage, `ISS2000-data` next to the AppImage.
+4. `data` next to the executable.
+
+The newest log is `logs/iss2000.log` in that folder; the four runs before it are kept as `iss2000.1.log` to `iss2000.4.log`. Attach the relevant log when you report a problem.
+
+On Linux, keep the data folder on a filesystem that supports hard links, such as ext4 or Btrfs. The first ROM import fails on FAT and exFAT drives.
+
+### Updating from 0.7.x
+
+Back up your old `data/` folder first. For a standalone package, copy its contents into the new data folder. Saves are not moved into a RecompLauncher install automatically: copy `saves/`, `graphics.json` and `input-preferences.json` into the launcher's `recompdata` folder by hand while the game is closed.
+
+The first run converts `input-preferences.json` to a new format and keeps the original as `input-preferences.v1.json`. Version 0.7.x can't read the new format. To go back, restore the original under its old name. See the [release record](docs/releases/0.8.0.md#updating-from-07x) for details.
+
+### Command line
+
+| Command | Result |
+| --- | --- |
+| `iss2000 [--rom FILE] [--data-dir DIR]` | Play |
+| `iss2000 --validate-rom FILE` | Check a ROM and exit |
+| `iss2000 --prepare [--game FILE] [--data-dir DIR]` | Check and import a ROM without a window |
+| `iss2000 --help`, `iss2000 --version` | Show the options or the version |
+
+On Linux, pass the same options to `launch.sh` or the AppImage. Options that take a path also accept `--option=VALUE`. The [release record](docs/releases/0.8.0.md#command-line-and-exit-codes) lists the exit codes.
 
 ## Controls and options
 
-Open **Option → PC Settings**. Graphics controls aspect ratio, resolution, frame limit, fullscreen, and **Filtering → 2D Original / 2D Bilinear**. Apply and save commits your changes; leaving without saving restores the saved preferences. Original filtering is the default.
+Open **Option → PC Settings**. Graphics controls aspect ratio, resolution, frame limit, fullscreen, and **Filtering → 2D Original / 2D Bilinear**. Apply and save commits your changes; leaving without saving restores the saved preferences. Original filtering is the default. `Alt+Enter` switches between fullscreen and windowed at any time; use Apply and save to keep the change for the next run.
 
 The on-screen footer follows the active input device. Xbox and Nintendo face-button positions are treated separately. Controller-family selection can be set manually per player when automatic detection is ambiguous. Football action layouts are configured in **Edit Controller**; Type 5 is an ISS adaptation, not a claim that modern compound mechanics were added.
 
@@ -58,11 +96,13 @@ On the keyboard, the default menu controls include arrow keys, `Z` to select, `X
 
 ## Validation and known issues
 
-Validation applies to the specific builds and scenarios recorded in the release notes and [acceptance record](docs/releases/1.0-acceptance.md). Version 0.7.1 is not an accepted 1.0 release. Full gameplay completion and physical testing of every controller family remain separate from automated checks.
+Validation applies to the specific builds and scenarios recorded in the release notes and [acceptance record](docs/releases/1.0-acceptance.md). Version 0.8.0 is not an accepted 1.0 release. Its changes were compiled on Linux, but the automated tests were not run, and the audio, input, scoreboard and shutdown fixes have not been confirmed by playing. Full gameplay completion and physical testing of every controller family remain separate from automated checks.
 
 Bilinear filtering softens the original artwork; some tiled menu plates can still show faint seams. Original filtering remains available and is the default.
 
-Windows compiled successfully and rendered the original introduction during a hidden-desktop smoke test. Its window-close request did not complete in that test environment, so the disposable test was cancelled. Full interactive Windows gameplay, audio, and normal-exit acceptance remain pending.
+Closing the game on Windows could hang or crash in 0.7.x. Version 0.8.0 ends the process if shutdown takes longer than five seconds, but the underlying stall was not reproduced or diagnosed. A reported freeze when pressing Start on a DualShock 4 was not reproduced either and has no confirmed cause. Full interactive Windows gameplay, audio, and normal-exit acceptance remain pending.
+
+With High graphics, 0.8.0 restores the crowd reaction sounds. They share the game's original 16 voices with the commentary, so the two may compete.
 
 Goal Kick announcement alignment, goal-replay effects, and some goal overlays still need broader visual review. Super-xBR remains a separate proposal; this release keeps Original as the default and retains the legacy Bilinear option. Do not interpret an interpolated-frame counter or a successful native build as proof that every game mode is correct.
 
@@ -76,7 +116,7 @@ Run the automated suite with:
 python3 -m unittest discover -s tests -v
 ```
 
-Some integration tests require private, locally generated inputs and explicitly report a skip when those inputs are unavailable.
+Some integration tests require private, locally generated inputs and explicitly report a skip when those inputs are unavailable. At least six test files don't match the 0.8.0 code yet; the [release record](docs/releases/0.8.0.md#verification) lists them.
 
 ## AI Disclosure
 
