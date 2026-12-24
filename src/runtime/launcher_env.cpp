@@ -172,6 +172,10 @@ void end_process(int code){
     // holding the process open.
     (void)persistence_mutex.try_lock_for(std::chrono::seconds(10));
     flush_streams();
+#ifdef _WIN32
+    // _Exit() waits for the loader lock, which a stuck thread may be holding.
+    TerminateProcess(GetCurrentProcess(),UINT(code));
+#endif
     std::_Exit(code);
 }
 void fatal(int code,std::string_view message){

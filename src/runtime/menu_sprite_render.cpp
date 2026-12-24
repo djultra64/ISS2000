@@ -63,8 +63,13 @@ thread_local MenuRectRenderStats last_stats;
 struct Active {MenuRectRenderStats stats;const RT64::Workload*workload{};std::unordered_map<uint32_t,MenuRectPrevious>previous;};
 thread_local Active*active{};
 struct Uploader {decltype(RT64::RenderWorker::device) device{};std::unique_ptr<RT64::BufferUploader>value;};
-thread_local Uploader render_uploader;
+// Used only by RT64's workload thread. Not thread_local: Windows runs thread_local
+// destructors while it holds the loader lock, and the uploader's destructor joins a
+// thread that needs that lock to end. A plain pointer also keeps exit() on an error
+// path from destroying it in use. Only release_menu_uploader() frees it.
+Uploader* render_uploader{};
 }
+void release_menu_uploader(){delete render_uploader;render_uploader=nullptr;}
 void record_menu_workload(const RT64::Workload*w,const MenuSpriteTaskSnapshot*s,bool allow){
  if(!w)return;
  std::lock_guard lock(stamp_mutex);auto it=stamps.find(w);
@@ -100,8 +105,9 @@ MenuRectRenderScope::MenuRectRenderScope(RT64::WorkloadQueue*q,RT64::Workload*w,
  // alive through original recordSetup / execute / GPU fence wait in the loop.
  impl_->params=w->drawData.rdpParams;
  for(const auto&m:matches)for(unsigned i=0;i<4;++i){impl_->params[m.call_index].primColor[i]=m.prim[i];impl_->params[m.call_index].envColor[i]=m.env[i];}
- if(render_uploader.device!=worker->device){render_uploader.value=std::make_unique<RT64::BufferUploader>(worker->device);render_uploader.device=worker->device;}
- impl_->upload=render_uploader.value.get();impl_->upload->submit(worker,{{impl_->params.data(),{0,impl_->params.size()},sizeof(interop::RDPParams),RenderBufferFlag::STORAGE,{},&w->drawBuffers.rdpParamsBuffer}});
+ if(!render_uploader)render_uploader=new Uploader;
+ if(render_uploader->device!=worker->device){render_uploader->value=std::make_unique<RT64::BufferUploader>(worker->device);render_uploader->device=worker->device;}
+ impl_->upload=render_uploader->value.get();impl_->upload->submit(worker,{{impl_->params.data(),{0,impl_->params.size()},sizeof(interop::RDPParams),RenderBufferFlag::STORAGE,{},&w->drawBuffers.rdpParamsBuffer}});
 }
 MenuRectRenderScope::~MenuRectRenderScope()=default;
 RT64::BufferUploader*MenuRectRenderScope::uploader()const{return impl_?impl_->upload:nullptr;}

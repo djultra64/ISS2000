@@ -300,7 +300,7 @@ public:
         app->state->fullSync();app->state->listProcessEnd();
     }
     void update_screen()override{app->updateScreen();refresh_settings();}
-    void shutdown()override{if(app)app->end();}
+    void shutdown()override{if(!app)return;app->end();release_menu_uploader();}
     bool update_config(const ultramodern::renderer::GraphicsConfig& old,const ultramodern::renderer::GraphicsConfig& next)override{
         if(old==next)return false;config(next);
         app->updateUserConfig(true);app->updateEnhancementConfig();if(old.msaa_option!=next.msaa_option)app->updateMultisampling();return true;

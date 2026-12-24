@@ -27,5 +27,7 @@ public:
  ~MenuRectRenderScope();
  RT64::BufferUploader* uploader()const;
 };
+// Call after RT64 has joined its workload thread.
+void release_menu_uploader();
 bool menu_rect_previous(const RT64::Workload*,uint32_t call_index,MenuRectPrevious&);
 }
