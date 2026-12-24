@@ -18,5 +18,5 @@
       "link": "https://github.com/djultra64"
     }
   ],
-  "notes": "Early development release for Linux and Windows x86-64. In development... SO-MANY-ALIGNMENT-ISSUES! Supports widescreen, enhanced resolutions, interpolated presentation, portable saves, device-aware controller prompts and RecompLauncher. See the release page for the packages available in each version. Full game-mode completion, sustained 120 fps, all physical controller families, and Windows audio and normal-exit acceptance remain pending."
+  "notes": "Early development release for Linux and Windows x86-64. In development... SO-MANY-ALIGNMENT-ISSUES! Supports widescreen, enhanced resolutions, interpolated presentation, portable saves, device-aware controller prompts and RecompLauncher. Full game-mode completion, sustained 120 fps, all physical controller families, and Windows gameplay and audio acceptance remain pending."
 }

@@ -88,6 +88,6 @@ hashes; packaging by itself does not establish runtime acceptance.
 Windows uses the pinned Microsoft/LLVM toolchain and authentic redistribution
 notices for the selected dependencies. Windows 0.7 compiled with clang-cl 20.1.8 and the Visual Studio 2022
 x64 SDK toolchain. The factual roster generator explicitly reads UTF-8, and the
-renderer avoids the Windows SDK `small` macro. The [0.7.1 release record](releases/0.7.1.md)
-covers the last recorded Windows smoke test and its unresolved close behavior. The
-[0.8.0 release record](releases/0.8.0.md) gives the Windows status of this version.
+renderer avoids the Windows SDK `small` macro. The
+[0.8.0 release record](releases/0.8.0.md) covers the last Windows check, including the
+close behavior that the [0.7.1 record](releases/0.7.1.md) left unresolved.

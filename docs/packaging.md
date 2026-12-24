@@ -114,7 +114,7 @@ python3 -m tools.package_portable \
 | --- | --- |
 | `ISS2000-v0.8.0-Linux-x64.AppImage` | AppImage made from the `--appdir` layout |
 | `ISS2000-v0.8.0-Linux-x64.tar.gz` | Linux portable folder |
-| `ISS2000-v0.8.0-Windows-x64.zip` | Windows portable folder; the release page lists whether it is available |
+| `ISS2000-v0.8.0-Windows-x64.zip` | Windows portable folder |
 | `SHA256SUMS` | Checksums of the published packages |
 
 The Linux packages bundle SDL2 only. They use the C and C++ runtime libraries, the

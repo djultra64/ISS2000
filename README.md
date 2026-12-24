@@ -4,7 +4,7 @@
 
 A community native PC port of **International Superstar Soccer 2000** for Nintendo 64, using static recompilation with [N64Recomp](https://github.com/N64Recomp/N64Recomp), [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime), and [RT64](https://github.com/rt64/rt64).
 
-**Version 0.8.0 — Linux and Windows x86-64.** Download the packages from [Releases](https://github.com/djultra64/ISS2000/releases/tag/v0.8.0); that page lists which systems have a 0.8.0 package. This is an early development release; see the [0.8.0 release record](docs/releases/0.8.0.md) for what changed, what was checked and the remaining issues.
+**Version 0.8.0 — Linux and Windows x86-64.** Download the packages from [Releases](https://github.com/djultra64/ISS2000/releases/tag/v0.8.0). This is an early development release; see the [0.8.0 release record](docs/releases/0.8.0.md) for what changed, what was checked and the remaining issues.
 
 Independent fan project. Not affiliated with, sponsored by, or endorsed by Konami or Nintendo.
 
@@ -47,7 +47,7 @@ The ROM can be a `.z64`, `.v64` or `.n64` file, or a ZIP containing exactly one 
 2. Start the game:
    - **Linux AppImage** (`ISS2000-v0.8.0-Linux-x64.AppImage`): put it in a writable folder, make it executable and run it.
    - **Linux archive** (`ISS2000-v0.8.0-Linux-x64.tar.gz`): extract the complete folder to a writable location and run `launch.sh`.
-   - **Windows** (`ISS2000-v0.8.0-Windows-x64.zip`, when the release page lists it): extract the complete folder to a writable location and run `iss2000.exe`.
+   - **Windows** (`ISS2000-v0.8.0-Windows-x64.zip`): extract the complete folder to a writable location and run `iss2000.exe`.
 3. At first launch, choose your own supported ROM. Keep the imported ROM private.
 
 Release packages contain no ROM or pre-existing save data.
@@ -96,11 +96,11 @@ On the keyboard, the default menu controls include arrow keys, `Z` to select, `X
 
 ## Validation and known issues
 
-Validation applies to the specific builds and scenarios recorded in the release notes and [acceptance record](docs/releases/1.0-acceptance.md). Version 0.8.0 is not an accepted 1.0 release. Its changes were compiled on Linux, but the automated tests were not run, and the audio, input, scoreboard and shutdown fixes have not been confirmed by playing. Full gameplay completion and physical testing of every controller family remain separate from automated checks.
+Validation applies to the specific builds and scenarios recorded in the release notes and [acceptance record](docs/releases/1.0-acceptance.md). Version 0.8.0 is not an accepted 1.0 release. Its changes were compiled on Linux and Windows, and each system was checked only as far as the title screen and a normal close. The automated tests were not run, and the audio, input and scoreboard fixes have not been confirmed by playing. Full gameplay completion and physical testing of every controller family remain separate from automated checks.
 
 Bilinear filtering softens the original artwork; some tiled menu plates can still show faint seams. Original filtering remains available and is the default.
 
-Closing the game on Windows could hang or crash in 0.7.x. Version 0.8.0 ends the process if shutdown takes longer than five seconds, but the underlying stall was not reproduced or diagnosed. A reported freeze when pressing Start on a DualShock 4 was not reproduced either and has no confirmed cause. Full interactive Windows gameplay, audio, and normal-exit acceptance remain pending.
+Closing the game on Windows could hang in 0.7.x; version 0.8.0 fixes the cause that was found. A reported freeze when pressing Start on a DualShock 4 was not reproduced and has no confirmed cause. Full interactive Windows gameplay and audio acceptance remain pending.
 
 With High graphics, 0.8.0 restores the crowd reaction sounds. They share the game's original 16 voices with the commentary, so the two may compete.
 
