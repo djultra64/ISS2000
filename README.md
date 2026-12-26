@@ -4,7 +4,7 @@
 
 A community native PC port of **International Superstar Soccer 2000** for Nintendo 64, using static recompilation with [N64Recomp](https://github.com/N64Recomp/N64Recomp), [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime), and [RT64](https://github.com/rt64/rt64).
 
-**Version 0.8.0 — Linux and Windows x86-64.** Download the packages from [Releases](https://github.com/djultra64/ISS2000/releases/tag/v0.8.0). This is an early development release; see the [0.8.0 release record](docs/releases/0.8.0.md) for what changed, what was checked and the remaining issues.
+**Version 0.8.1 — Linux and Windows x86-64.** This patch corrects the proportions of players and the pitch in 16:9. [Download 0.8.1](https://github.com/djultra64/ISS2000/releases/tag/v0.8.1) or read the [release notes](docs/releases/0.8.1.md).
 
 Independent fan project. Not affiliated with, sponsored by, or endorsed by Konami or Nintendo.
 
@@ -45,9 +45,9 @@ The ROM can be a `.z64`, `.v64` or `.n64` file, or a ZIP containing exactly one 
 
 1. Download the package for your operating system from [Releases](https://github.com/djultra64/ISS2000/releases). `SHA256SUMS` lists the checksums.
 2. Start the game:
-   - **Linux AppImage** (`ISS2000-v0.8.0-Linux-x64.AppImage`): put it in a writable folder, make it executable and run it.
-   - **Linux archive** (`ISS2000-v0.8.0-Linux-x64.tar.gz`): extract the complete folder to a writable location and run `launch.sh`.
-   - **Windows** (`ISS2000-v0.8.0-Windows-x64.zip`): extract the complete folder to a writable location and run `iss2000.exe`.
+   - **Linux AppImage** (`ISS2000-v0.8.1-Linux-x64.AppImage`): put it in a writable folder, make it executable and run it.
+   - **Linux archive** (`ISS2000-v0.8.1-Linux-x64.tar.gz`): extract the complete folder to a writable location and run `launch.sh`.
+   - **Windows** (`ISS2000-v0.8.1-Windows-x64.zip`): extract the complete folder to a writable location and run `iss2000.exe`.
 3. At first launch, choose your own supported ROM. Keep the imported ROM private.
 
 Release packages contain no ROM or pre-existing save data.
@@ -68,6 +68,10 @@ Settings, the imported ROM, saves and logs share one data folder. The game uses 
 The newest log is `logs/iss2000.log` in that folder; the four runs before it are kept as `iss2000.1.log` to `iss2000.4.log`. Attach the relevant log when you report a problem.
 
 On Linux, keep the data folder on a filesystem that supports hard links, such as ext4 or Btrfs. The first ROM import fails on FAT and exFAT drives.
+
+### Updating from 0.8.0
+
+Your saves and settings use the same format. Keep the existing data folder when replacing the AppImage. For a portable archive, extract into a fresh folder and copy your old `data/` folder into it with the game closed.
 
 ### Updating from 0.7.x
 
@@ -96,7 +100,7 @@ On the keyboard, the default menu controls include arrow keys, `Z` to select, `X
 
 ## Validation and known issues
 
-Validation applies to the specific builds and scenarios recorded in the release notes and [acceptance record](docs/releases/1.0-acceptance.md). Version 0.8.0 is not an accepted 1.0 release. Its changes were compiled on Linux and Windows, and each system was checked only as far as the title screen and a normal close. The automated tests were not run, and the audio, input and scoreboard fixes have not been confirmed by playing. Full gameplay completion and physical testing of every controller family remain separate from automated checks.
+The [0.8.1 release record](docs/releases/0.8.1.md#verification) covers a side-by-side kickoff comparison on Linux and the checks on the release packages. Full game-mode completion, sustained 120 fps and physical testing of every controller family remain open. See the [historical acceptance record](docs/releases/1.0-acceptance.md) for earlier results.
 
 Bilinear filtering softens the original artwork; some tiled menu plates can still show faint seams. Original filtering remains available and is the default.
 
