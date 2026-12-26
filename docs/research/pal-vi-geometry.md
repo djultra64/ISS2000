@@ -76,4 +76,6 @@ bounds remain conservative so objects near the new edges are still submitted.
 The adjustment skips original aspect mode, Low, orthographic projections,
 rectangles and the debugger camera. It leaves guest memory and VI sizing
 unchanged. The calculation comes from the stored frame and renderer code.
-A live comparison of player proportions and field edges is still pending.
+The [0.8.1 kickoff comparison](../releases/0.8.1.md#verification) confirms the
+change in player proportions on Linux. Other cameras and edge cases remain
+outside that check.

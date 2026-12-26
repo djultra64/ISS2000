@@ -21,8 +21,8 @@ a clean checkout alone does not contain the original game's build inputs.
 The tested final Linux configuration uses Release, PAL metadata revision 04,
 the direct runtime lookup mode, the production runtime and RT64 builds, and both
 `ISS2000_ENABLE_INPUT_TESTING=OFF` and `ISS2000_ENABLE_RENDER_EVIDENCE=OFF`.
-Version 0.8.0 was compiled but not tested in this configuration; see its
-[release record](releases/0.8.0.md#verification).
+The [0.8.1 release record](releases/0.8.1.md#verification) describes the Linux
+kickoff comparison with this configuration.
 
 The game CMake configuration requires explicit paths for:
 
