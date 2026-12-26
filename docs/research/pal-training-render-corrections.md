@@ -50,7 +50,11 @@ results remain unchanged. It does not scan vertex memory or modify simulation.
 all23 marker rectangles move with their background, including highlights and
 ball. Unknown topology/cursor/scene/video rejects without writes.
 
-## CPU visibility matches the actual High projection
+## CPU visibility and the High projection
+
+The original r50 calculation below remains the conservative CPU submission
+bound. The [16:9 perspective correction](pal-vi-geometry.md#high-mode-perspective-in-169-issue-3)
+now narrows the rendered view within that bound.
 
 Pinned RT64 `WorkloadQueue::threadConfigurationUpdate` derives its source
 aspect from the visible VI size, and its renderer uses target/source to expand

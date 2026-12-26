@@ -41,3 +41,39 @@ capture 87 and 1080p capture 88 at approximately the same window position and
 height. That observation does not identify its original draw call, but it does
 not support a resolution-only diagnosis. Its content/ownership remains a
 separate visible-acceptance investigation.
+
+## High mode perspective in 16:9 (issue #3)
+
+The PAL High Training snapshot already recorded in
+[the Training notes](pal-training-render-corrections.md) distinguishes three
+measurements that matter for the shape of a player.
+
+- Both camera banks at `800C1AC0` and `800C1B00` have perspective coefficients
+  X = 6.557220 and Y = 8.742966. Their ratio Y/X is 4:3 to fixed-point precision.
+- The viewport at `800776A8` has scale and translation (320, 272) after
+  quarter-pixel conversion. It maps the camera onto 640 × 544.
+- The VI presents 640 × 524. The 20 cropped rows affect framing and output
+  resolution, but the viewport still maps a vertical unit using all 544 rows.
+
+The captured color-image commands initially specify 320 pixels and address
+zero. Both command banks register them for fixup. At submission, `8001D9C4`
+writes `FF10027F` (640 pixels) for High mode and fills in the framebuffer
+address. RT64 sees the resolved width.
+
+RT64 expands the render target horizontally by `(16/9)/(640/524)` and applies
+its reciprocal to the perspective X column. Those factors cancel for local
+object proportions. At equal depth an object with equal camera-space width
+and height therefore had a displayed width/height of
+`(640/544)/(4/3) = 15/17`, about 11.8% too narrow.
+
+`tools/prepare_rt64_projection.py` multiplies RT64's X correction by the
+reciprocal `17/15` for that centered High viewport and 4:3 perspective. The
+same factor reaches the current and previous matrices before interpolation.
+Vertical framing stays fixed. The horizontal field is slightly narrower than
+in 0.8.0 and still wider than the original camera. The existing CPU visibility
+bounds remain conservative so objects near the new edges are still submitted.
+
+The adjustment skips original aspect mode, Low, orthographic projections,
+rectangles and the debugger camera. It leaves guest memory and VI sizing
+unchanged. The calculation comes from the stored frame and renderer code.
+A live comparison of player proportions and field edges is still pending.

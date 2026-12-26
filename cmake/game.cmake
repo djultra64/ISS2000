@@ -416,7 +416,18 @@ if(ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
   set_source_files_properties("${ISS2000_SPRITE_PHASE}/rt64_framebuffer_renderer.cpp"
     PROPERTIES COMPILE_DEFINITIONS "HLSL_CPU;FFX_GCC")
 
-
+  set(ISS2000_PROJECTION "${CMAKE_CURRENT_BINARY_DIR}/rt64-pal-projection-v1")
+  set(ISS2000_PROJECTION_COMMAND "${Python3_EXECUTABLE}" -m tools.prepare_rt64_projection
+    --source "${ISS2000_RT64_SOURCE}/src/render/rt64_projection_processor.cpp"
+    --output "${ISS2000_PROJECTION}")
+  execute_process(COMMAND ${ISS2000_PROJECTION_COMMAND}
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" COMMAND_ERROR_IS_FATAL ANY)
+  add_custom_target(iss2000_verify_projection COMMAND ${ISS2000_PROJECTION_COMMAND}
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" VERBATIM)
+  add_dependencies(iss2000 iss2000_verify_projection)
+  target_sources(iss2000 PRIVATE "${ISS2000_PROJECTION}/rt64_projection_processor.cpp")
+  set_source_files_properties("${ISS2000_PROJECTION}/rt64_projection_processor.cpp"
+    PROPERTIES COMPILE_DEFINITIONS "HLSL_CPU;FFX_GCC")
 endif()
 option(ISS2000_ENABLE_RENDER_EVIDENCE "Enable private RT64 render evidence instrumentation" OFF)
 if(ISS2000_ROM_REVISION STREQUAL "iss2000-pal-en-de-rev0")
