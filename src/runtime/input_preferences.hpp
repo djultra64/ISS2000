@@ -15,6 +15,7 @@ InputPreferences load_input_preferences(const std::filesystem::path& data);
 // Validate and preserve v1 before a staged save without replacing the live file.
 void prepare_input_preferences_save(const std::filesystem::path& data);
 void save_input_preferences(const std::filesystem::path& data,const InputPreferences& preferences);
+void save_n64_mapping(const std::filesystem::path& path,std::string_view mapping);
 InputPreferences capture_input_preferences();
 void apply_input_preferences(const InputPreferences& preferences);
 }

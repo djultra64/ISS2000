@@ -110,6 +110,7 @@ int main(int argc,char** argv){
         }
         const auto data=run_step(exit_code::data_write,"The data folder cannot be used",[&]{return iss2000::resolve_data_root(arguments.data);});
         iss2000::open_log(data);
+        recomp::register_config_path(data);
         iss2000::platform::initialize();
         const auto stored=data/iss2000::active_revision().storage_name;
         auto input=arguments.rom;
@@ -160,7 +161,6 @@ int main(int argc,char** argv){
         });
         for(unsigned port=0;port<4;++port)iss2000::set_pak_port_connected(port,
             iss2000::platform::input_callbacks().get_connected_device_info(int(port)).connected_device!=ultramodern::input::Device::None);
-        recomp::register_config_path(data);
         iss2000::initialize_native_game();
         recomp::GameEntry game{};
         game.rom_hash=XXH3_64bits(image.data(),image.size());game.internal_name="I.S.S.2000";

@@ -52,6 +52,23 @@ The ROM can be a `.z64`, `.v64` or `.n64` file, or a ZIP containing exactly one 
 
 Release packages contain no ROM or pre-existing save data.
 
+### N64 USB adapters (development builds)
+
+Connect the adapter before setup. At the main menu press **F8** and follow the
+window title. Press **A** on the N64 controller you want to configure, then
+release each control before the next prompt. Finish by moving the analog stick
+right and then up, returning to center each time. The normal title returns when
+setup finishes. **Esc** cancels without replacing the previous mapping.
+
+The adapter must expose a joystick to SDL with separate inputs for the stick
+and D-pad. The game saves one `n64-<GUID>.txt` file per SDL device model in the
+data folder. Identical adapters share a mapping. Repeat F8 to replace it or
+remove that file with the game closed to restore SDL defaults.
+
+Configured adapters use the original three N64 Types in matches. Other gamepads
+keep their modern layouts. **C Up** opens the exit prompt at the main menu and
+**C Down** applies changes in Graphics.
+
 ### RecompLauncher
 
 Every package includes a `recomplauncher.json` file, so [RecompLauncher](https://recomplauncher.com) can import your ROM, change display and controller settings, and start the game. Its setup asks for a `.z64`, `.n64` or `.v64` file; extract a zipped ROM first. In Big Picture mode the game starts in fullscreen for that session, without changing your saved window setting, and never opens a dialog.

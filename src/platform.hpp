@@ -96,6 +96,7 @@ struct ControlsHelp { std::array<Prompt,3> prompts; Family manual_family; };
 int submit_audio(uint8_t* rdram,uint32_t address,uint32_t bytes);
 uint32_t audio_length();
 uint32_t audio_status();
+bool using_n64_adapter(unsigned port);
 void initialize();
 SDL_Window* window();
 ultramodern::renderer::WindowHandle render_window();

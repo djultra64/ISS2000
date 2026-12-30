@@ -11,6 +11,7 @@
 #include "runtime/game_settings_menu.hpp"
 #include "renderer_settings.hpp"
 #include "runtime/input_preferences.hpp"
+#include "runtime/n64_adapter.hpp"
 #include "runtime/settings_persistence.hpp"
 #include "runtime/window_mode_sync.hpp"
 #include "runtime/fullscreen_shortcut.hpp"
@@ -57,7 +58,9 @@ std::mutex input_mutex;
 ControlsMenuInputRouter controls_menu_router;
 std::atomic<bool> controls_menu_release{false};
 std::atomic<uint8_t*> guest_memory{};
+N64AdapterSetup n64_setup;
 struct Port {
+    bool n64{};
     SDL_GameController* controller{};
     Family detected = Family::Xbox;
     Family manual = Family::Automatic;
@@ -127,6 +130,7 @@ void add_controllers() {
         return SDL_JoystickGetDeviceInstanceID(a)==fixture && SDL_JoystickGetDeviceInstanceID(b)!=fixture;
     });
     for(int device:devices) {
+        n64_setup.load(recomp::get_config_path(),device);
         if(!SDL_IsGameController(device)) continue;
         auto id=SDL_JoystickGetDeviceInstanceID(device);
         bool known=false;
@@ -134,7 +138,13 @@ void add_controllers() {
         if(known) continue;
         for(auto& p:ports) if(!p.controller) {
             p.controller=SDL_GameControllerOpen(device);
-            if(p.controller) { p.detected=detect(p.controller); p.rumble_capable=SDL_GameControllerHasRumble(p.controller); p.keyboard=false; p.connected=true; }
+            if(p.controller) {
+                p.n64=n64_setup.mapped(p.controller);
+                p.detected=detect(p.controller);
+                p.rumble_capable=SDL_GameControllerHasRumble(p.controller);
+                p.keyboard=false;
+                p.connected=true;
+            }
             break;
         }
     }
@@ -161,7 +171,7 @@ void observe_prompt_input(const SDL_Event& event) {
     }
 }
 void sync_window_mode() {
-    const bool requested=session_fullscreen||render_settings().fullscreen;
+    const bool requested=!n64_setup.active()&&(session_fullscreen||render_settings().fullscreen);
     const bool actual=(SDL_GetWindowFlags(game_window)&SDL_WINDOW_FULLSCREEN)!=0;
     const auto result=window_mode.update(requested,actual,SDL_GetTicks64(),[](bool fullscreen){
         return SDL_SetWindowFullscreen(game_window,fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0)==0;
@@ -189,6 +199,9 @@ FootballPhysicalInput sample_football_physical(const Port& port,const Uint8* key
         result.down=keyboard[SDL_SCANCODE_DOWN]!=0;
     }
     if(!port.connected||port.keyboard||!port.controller||!SDL_GameControllerGetAttached(port.controller))return result;
+    // The original PAL normalizer already understands the full N64 packet.
+    // Leave the modern football projection inactive for these devices.
+    if(port.n64)return result;
     result.gamepad=true;
     constexpr std::array<SDL_GameControllerButton,6> positional_buttons{
         SDL_CONTROLLER_BUTTON_A,SDL_CONTROLLER_BUTTON_B,SDL_CONTROLLER_BUTTON_X,SDL_CONTROLLER_BUTTON_Y,
@@ -222,11 +235,26 @@ void update(void*) {
     test_controller::pump();
     unsigned fullscreen_toggles=0;
     bool exit_escape=false;
+    bool configuring=n64_setup.active();
     SDL_Event event;
     while(SDL_PollEvent(&event)) {
         const auto shortcut=fullscreen_shortcut.handle(event);
-        if(shortcut.toggle)++fullscreen_toggles;
+        if(shortcut.toggle&&!configuring)++fullscreen_toggles;
         if(shortcut.consumed)continue;
+        if(event.type==SDL_KEYDOWN&&!event.key.repeat){
+            if(event.key.keysym.scancode==SDL_SCANCODE_F8&&!configuring){
+                n64_setup.begin(game_window);
+                configuring=n64_setup.active();
+                stop_motors();
+                continue;
+            }
+            if(configuring){
+                if(event.key.keysym.scancode==SDL_SCANCODE_ESCAPE&&n64_setup.active())n64_setup.close(game_window);
+                continue;
+            }
+        }
+        if(event.type==SDL_WINDOWEVENT&&event.window.event==SDL_WINDOWEVENT_FOCUS_LOST&&n64_setup.active())
+            n64_setup.close(game_window);
         observe_prompt_input(event);
         if(event.type==SDL_QUIT) request_quit();
         if(event.type==SDL_WINDOWEVENT && event.window.event==SDL_WINDOWEVENT_FOCUS_LOST) stop_motors();
@@ -256,12 +284,16 @@ void update(void*) {
             }
 
         }
-        if(event.type==SDL_CONTROLLERDEVICEADDED) add_controllers();
+        if(event.type==SDL_CONTROLLERDEVICEADDED||event.type==SDL_JOYDEVICEADDED) add_controllers();
         if(event.type==SDL_CONTROLLERDEVICEREMOVED) for(auto& p:ports) {
             if(p.controller && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(p.controller))==event.cdevice.which) {
-                SDL_GameControllerRumble(p.controller,0,0,0); SDL_GameControllerClose(p.controller); p.controller=nullptr; p.rumble=false; p.rumble_capable=false;
+                SDL_GameControllerRumble(p.controller,0,0,0); SDL_GameControllerClose(p.controller); p.controller=nullptr; p.n64=false; p.rumble=false; p.rumble_capable=false;
             }
         }
+    }
+    if(n64_setup.active()&&n64_setup.update(game_window,recomp::get_config_path())){
+        add_controllers();
+        for(auto& port:ports)if(port.controller)port.n64=n64_setup.mapped(port.controller);
     }
     int keyboard_count=0;
     const auto* raw_keyboard=SDL_GetKeyboardState(&keyboard_count);
@@ -271,14 +303,14 @@ void update(void*) {
     fullscreen_shortcut.filter(keyboard_snapshot.data(),keyboard_count);
     const auto* keyboard=keyboard_snapshot.data();
     for(int k=0;k<keyboard_count;++k)menu_frame.any_input|=keyboard[k]!=0;
-    const bool focused=(SDL_GetWindowFlags(game_window)&SDL_WINDOW_INPUT_FOCUS)!=0;
+    const bool focused=!configuring&&(SDL_GetWindowFlags(game_window)&SDL_WINDOW_INPUT_FOCUS)!=0;
     menu_frame.focused=focused;
     menu_frame.keyboard_active=menu_frame.port==0&&(ports[0].keyboard||!ports[0].controller);
     for(size_t i=0;i<ports.size();++i) {
         auto& p=ports[i]; p.buttons=0; p.x=0; p.y=0; p.connected=p.controller || i==0;
         p.football_physical=sample_football_physical(p,keyboard,focused);
         auto& sample=menu_frame.controllers[i];
-        sample.preferences.manual_family=p.manual;sample.preferences.bindings=p.bindings;
+        sample.preferences.manual_family=p.manual;sample.preferences.bindings=p.n64?n64_buttons:p.bindings;
         if(p.controller){
             for(unsigned b=0;b<unsigned(SDL_CONTROLLER_BUTTON_MAX);++b)
                 if(SDL_GameControllerGetButton(p.controller,SDL_GameControllerButton(b)))sample.held|=uint32_t(1)<<b;
@@ -297,18 +329,20 @@ void update(void*) {
             p.x=float(keyboard[SDL_SCANCODE_D]||keyboard[SDL_SCANCODE_RIGHT])-float(keyboard[SDL_SCANCODE_A]||keyboard[SDL_SCANCODE_LEFT]);
             p.y=float(keyboard[SDL_SCANCODE_W]||keyboard[SDL_SCANCODE_UP])-float(keyboard[SDL_SCANCODE_S]||keyboard[SDL_SCANCODE_DOWN]);
         } else if(p.controller) {
-            for(size_t a=0;a<p.bindings.size();++a) if(p.bindings[a]!=SDL_CONTROLLER_BUTTON_INVALID && SDL_GameControllerGetButton(p.controller,p.bindings[a])) p.buttons|=masks[a];
+            const auto& bindings=sample.preferences.bindings;
+            for(size_t a=0;a<bindings.size();++a)
+                if(bindings[a]!=SDL_CONTROLLER_BUTTON_INVALID&&SDL_GameControllerGetButton(p.controller,bindings[a]))p.buttons|=masks[a];
             auto axis=[&](SDL_GameControllerAxis a){float v=SDL_GameControllerGetAxis(p.controller,a)/32767.f; return std::abs(v)<0.15f?0.f:std::clamp(v,-1.f,1.f);};
             const auto stick=gameplay_stick_response(
                 SDL_GameControllerGetAxis(p.controller,SDL_CONTROLLER_AXIS_LEFTX)/32767.f,
                 -SDL_GameControllerGetAxis(p.controller,SDL_CONTROLLER_AXIS_LEFTY)/32767.f);
             p.x=stick.x;p.y=stick.y;
-            if(axis_fallback(Action::Z,p.bindings[size_t(Action::Z)])&&SDL_GameControllerGetAxis(p.controller,SDL_CONTROLLER_AXIS_TRIGGERLEFT)>10000) p.buttons|=0x2000;
+            if(axis_fallback(Action::Z,bindings[size_t(Action::Z)])&&SDL_GameControllerGetAxis(p.controller,SDL_CONTROLLER_AXIS_TRIGGERLEFT)>10000) p.buttons|=0x2000;
             auto cx=axis(SDL_CONTROLLER_AXIS_RIGHTX), cy=axis(SDL_CONTROLLER_AXIS_RIGHTY);
-            if(axis_fallback(Action::CLeft,p.bindings[size_t(Action::CLeft)])&&cx<-.4f)p.buttons|=2;
-            if(axis_fallback(Action::CRight,p.bindings[size_t(Action::CRight)])&&cx>.4f)p.buttons|=1;
-            if(axis_fallback(Action::CUp,p.bindings[size_t(Action::CUp)])&&cy<-.4f)p.buttons|=8;
-            if(axis_fallback(Action::CDown,p.bindings[size_t(Action::CDown)])&&cy>.4f)p.buttons|=4;
+            if(axis_fallback(Action::CLeft,bindings[size_t(Action::CLeft)])&&cx<-.4f)p.buttons|=2;
+            if(axis_fallback(Action::CRight,bindings[size_t(Action::CRight)])&&cx>.4f)p.buttons|=1;
+            if(axis_fallback(Action::CUp,bindings[size_t(Action::CUp)])&&cy<-.4f)p.buttons|=8;
+            if(axis_fallback(Action::CDown,bindings[size_t(Action::CDown)])&&cy>.4f)p.buttons|=4;
         }
         if(!p.vibration||menu_frame.active||controls_menu_release.load())p.rumble=false;
         if(p.controller && p.rumble_capable && SDL_GetTicks64()>=p.rumble_refresh) {
@@ -520,6 +554,7 @@ ultramodern::renderer::WindowHandle render_window(){
 #endif
 }
 void shutdown(){
+    if(n64_setup.active())n64_setup.close(game_window);
     {std::lock_guard lock(input_mutex);active_prompt_port=0;stop_motors();for(auto& p:ports){p.football_physical={};p.football_si={};if(p.controller){SDL_GameControllerClose(p.controller);p.controller=nullptr;}}}
     {std::lock_guard lock(audio_mutex);if(audio_stream)SDL_FreeAudioStream(audio_stream);audio_stream=nullptr;if(audio_device)SDL_CloseAudioDevice(audio_device);audio_device=0;audio_output_started=false;audio_fifo=AudioFifo{};audio_clock=AudioDmaClock{};source_frequency=48000;}
     test_controller::shutdown();
@@ -578,6 +613,7 @@ namespace {
 Prompt prompt_locked(const Port& p,Action action){
     auto family=(p.keyboard||!p.controller)?Family::Keyboard:(p.manual==Family::Automatic?p.detected:p.manual);
     if(family==Family::Keyboard){auto name=SDL_GetScancodeName(keys[size_t(action)]);return {name,name,family};}
+    if(p.n64)return {n64_labels[size_t(action)],n64_labels[size_t(action)],family};
     auto b=p.bindings[size_t(action)];
     if(b>=SDL_CONTROLLER_BUTTON_A&&b<=SDL_CONTROLLER_BUTTON_Y){
         const char* glyph[]={"×","○","□","△"};
@@ -601,6 +637,10 @@ Prompt prompt_locked(const Port& p,Action action){
     return {label,glyph?glyph:label,family};
 }
 }
+bool using_n64_adapter(unsigned port){
+    std::lock_guard lock(input_mutex);
+    return port<ports.size()&&ports[port].n64&&!ports[port].keyboard;
+}
 unsigned active_input_port(){
     std::lock_guard lock(input_mutex);
     if(active_prompt_port>=ports.size())return 0;
@@ -616,7 +656,7 @@ Prompt prompt(int n,Action action){
 MainExitPrompts main_exit_prompts(){
     std::lock_guard lock(input_mutex);const auto port=std::min(active_prompt_port,3u);const auto& p=ports[port];
     auto accept=prompt_locked(p,Action::A),cancel=prompt_locked(p,Action::B);
-    const auto north=accept.family==Family::Keyboard?std::string("Y"):std::string(button_label(accept.family,SDL_CONTROLLER_BUTTON_Y));
+    const auto north=accept.family==Family::Keyboard?std::string("Y"):p.n64?std::string("C Up"):std::string(button_label(accept.family,SDL_CONTROLLER_BUTTON_Y));
     return {{{{north,north,accept.family},std::move(accept),std::move(cancel)}},port};
 }
 ControlsHelp controls_help(int n){

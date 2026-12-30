@@ -204,6 +204,10 @@ void save_input_preferences(const std::filesystem::path& data,const InputPrefere
     auto text=serialize_input_preferences(preferences);prepare_input_preferences_save(data);
     publish(data/"input-preferences.json",text);
 }
+void save_n64_mapping(const std::filesystem::path& path,std::string_view mapping){
+    target(path);
+    publish(path,mapping);
+}
 InputPreferences capture_input_preferences(){return {platform::port_preferences()};}
 void apply_input_preferences(const InputPreferences& preferences){validate(preferences);platform::apply_port_preferences(preferences.ports);}
 }
