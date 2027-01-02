@@ -361,10 +361,10 @@ void select_original_controller_action(uint8_t* ram,recomp_context* ctx){
     const unsigned port=ram[0x2D21EF^3];
     const bool editable=port<4&&ram[(0x2D21F0+port)^3]==0;
     const unsigned row=editable?ram[(0x2D21E0+port)^3]:255;
-    if(row==0&&!save_original_controller_port(port))return;
+    if(row==0&&!platform::using_n64_adapter(port)&&!save_original_controller_port(port))return;
     // Preserve the original Type-row no-op and genuine OK/Ready continuation.
     func_802C49B8_overlay_40c7a0_802c3490(ram,ctx);
-    if(row==1){
+    if(row==1&&!platform::using_n64_adapter(port)){
         auto& editor=football_controller_editor();
         editor.select_port(port);
         if(editor.snapshot().draft[port].scheme==ControllerScheme::Free)editor.open_free();
@@ -373,6 +373,7 @@ void select_original_controller_action(uint8_t* ram,recomp_context* ctx){
 bool cycle_original_controller_type(uint8_t* ram,int direction){
     if(!original_controller_screen(ram))return false;
     const unsigned port=ram[0x2D21EF^3];
+    if(platform::using_n64_adapter(port))return false; // Let the game cycle its three real profiles.
     if(port>=4||ram[(0x2D21F0+port)^3]||ram[(0x2D21E0+port)^3]!=1)return false;
     ensure_controller_editor();
     auto& editor=football_controller_editor();
@@ -426,6 +427,10 @@ void draw_native_football_controller(uint8_t* ram,recomp_context* ctx){
     view.free_capture=state.editing_free;
     view.selected_action=state.selected_action;
     for(unsigned port=0;port<4;++port){
+        if(platform::using_n64_adapter(port)){
+            view.types[port]="Type "+std::to_string(1+ram[(0x2D21E4+port)^3]);
+            continue;
+        }
         const auto scheme=state.draft[port].scheme;
         view.types[port]=scheme==ControllerScheme::Free?"Free":"Type "+std::to_string(unsigned(scheme)+1);
     }
@@ -433,7 +438,12 @@ void draw_native_football_controller(uint8_t* ram,recomp_context* ctx){
     const auto bindings=config.scheme==ControllerScheme::Free?config.free_bindings:*scheme_bindings(config.scheme);
     constexpr const char* actions[]{"Pass","Shoot","Dash","Lob","Through","One Two","Curve","Cursor"};
     const auto family=platform::prompt(int(state.selected_port),platform::Action::Start).family;
-    // Keyboard gameplay retains its existing keys; presets describe gamepads.
+    // Both direct input paths follow the three original PAL controller profiles.
+    const bool n64=platform::using_n64_adapter(state.selected_port);
+    constexpr const char* n64_actions[3][8]{
+        {"A","B","C D","C L","C U","C R","Z","R"},
+        {"A","C L","B","C D","C U","C R","Z","R"},
+        {"C D","C U","C L","C R","B","A","Z","R"}};
     constexpr const char* keyboard_actions[3][8]{
         {"Z","X","L","K","I","J","Left Shift","E"},
         {"Z","J","L","X","I","K","Left Shift","E"},
@@ -441,7 +451,8 @@ void draw_native_football_controller(uint8_t* ram,recomp_context* ctx){
     const unsigned keyboard_profile=ram[(0x2D21E4+state.selected_port)^3];
     if(keyboard_profile>=3)return;
     for(unsigned action=0;action<8;++action){
-        const auto physical=family==platform::Family::Keyboard?std::string(keyboard_actions[keyboard_profile][action]):
+        const auto physical=n64?std::string(n64_actions[keyboard_profile][action]):
+            family==platform::Family::Keyboard?std::string(keyboard_actions[keyboard_profile][action]):
             football_control_label(family,bindings[action]);
         view.actions[action]={static_cast<PromptGlyphFamily>(family),physical,actions[action]};
     }
@@ -450,6 +461,7 @@ void draw_native_football_controller(uint8_t* ram,recomp_context* ctx){
     if(start=="+")start="Plus";
     const auto accept=platform::prompt(int(state.selected_port),platform::Action::A).name;
     view.start_footer=state.editing_free?"Press "+start+" to confirm":"Left Right select. "+accept+" edits Free";
+    if(n64)view.start_footer="Left Right select N64 Type";
     if(controller_save_failed)view.start_footer="Save failed. Try again";
     const PalControllerScreenFunctions functions{&track_initialize_sprite,registry.find(0x80007C2C),
         &track_menu_sprite,&track_menu_text};
@@ -693,7 +705,7 @@ void draw_physical_prompt(uint8_t* rdram,recomp_context* ctx){
         PromptGlyphRequest{static_cast<PromptGlyphFamily>(help.prompts[2].family),help.prompts[2].glyph,port},
         shoulder_glyphs);
     if(result.action==PromptSpriteAction::SetplayControls&&result.status==PromptSpriteStatus::TextFallback&&
-       help.prompts[2].family!=platform::Family::Keyboard){
+       help.prompts[2].family!=platform::Family::Keyboard&&!platform::using_n64_adapter(port)){
         const auto preferences=platform::port_preferences();const auto& config=preferences[port];
         const auto bindings=config.football_scheme==ControllerScheme::Free?config.free_football_bindings:
             *scheme_bindings(config.football_scheme);
